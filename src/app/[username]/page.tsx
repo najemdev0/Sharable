@@ -285,11 +285,11 @@ export default function UserProfilePage() {
       </div>
 
             <div className="mt-12 px-4">
-              <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
-                <h1 className="text-2xl font-bold">{profile?.full_name || profile?.username}</h1>
-                <VerifiedBadge username={profile?.username} />
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">@{profile?.username}</p>
-              </div>
+  <div className="flex items-center gap-2 flex-wrap">
+  <h1 className="text-2xl font-bold leading-tight">{profile?.full_name || profile?.username}</h1>
+  <VerifiedBadge username={profile?.username} />
+  </div>
+  <p className="mt-1 text-[15px] font-medium text-zinc-500 dark:text-zinc-400">@{profile?.username}</p>
         <div className="flex items-center gap-4 mt-4">
             <div className="text-center">
               <span className="font-bold">{posts.length}</span>
