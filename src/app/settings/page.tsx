@@ -24,9 +24,14 @@ import {
   Users,
   X,
   Briefcase,
-  CheckCircle2
+  CheckCircle2,
+  IdCard,
+  Check
 } from 'lucide-react';
 import Link from 'next/link';
+import { toast } from 'sonner';
+import { usePostDisplay } from '@/components/PostDisplayProvider';
+import type { PostDisplayMode } from '@/lib/post-display';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +43,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
+
+const POST_DISPLAY_OPTIONS: { value: PostDisplayMode; label: string; example: string }[] = [
+  { value: 'full_name', label: 'Full name', example: 'Rahim Uddin' },
+  { value: 'username', label: 'Username', example: '@rahim' },
+  { value: 'both', label: 'Both', example: 'Rahim Uddin (@rahim)' },
+];
 
 export default function SettingsPage() {
   const isHeaderVisible = useScrollDirection();
@@ -54,6 +65,14 @@ export default function SettingsPage() {
   const [accountPassword, setAccountPassword] = useState('');
   const [convertingAccount, setConvertingAccount] = useState(false);
   const [dismissedRecs, setDismissedRecs] = useState<Set<string>>(new Set());
+  const { mode: postDisplayMode, setMode: setPostDisplayMode, saving: savingPostDisplay } = usePostDisplay();
+
+  const handlePostDisplayChange = async (mode: PostDisplayMode) => {
+    if (mode === postDisplayMode || savingPostDisplay) return;
+    const saved = await setPostDisplayMode(mode);
+    if (saved) toast.success('Post card display updated');
+    else toast.error('Could not save your preference. Please try again.');
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -350,6 +369,59 @@ export default function SettingsPage() {
               className="data-[state=checked]:bg-black dark:data-[state=checked]:bg-white"
             />
           </div>
+
+          <section className="p-4 bg-zinc-100 dark:bg-zinc-900/50 rounded-2xl border border-black/5 dark:border-white/5">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 bg-zinc-200 dark:bg-zinc-800 rounded-full flex items-center justify-center shrink-0">
+                <IdCard size={24} strokeWidth={1.5} className="text-zinc-500 dark:text-zinc-400" />
+              </div>
+              <div>
+                <p className="font-medium">Post Card Display</p>
+                <p className="text-sm text-zinc-500">Choose how your name shows on your posts</p>
+              </div>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Post card name display"
+              className="flex flex-col gap-2"
+              onKeyDown={(event) => {
+                if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return;
+                event.preventDefault();
+                const currentIndex = POST_DISPLAY_OPTIONS.findIndex((option) => option.value === postDisplayMode);
+                const delta = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
+                const nextIndex = (currentIndex + delta + POST_DISPLAY_OPTIONS.length) % POST_DISPLAY_OPTIONS.length;
+                handlePostDisplayChange(POST_DISPLAY_OPTIONS[nextIndex].value);
+                const radios = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                radios[nextIndex]?.focus();
+              }}
+            >
+              {POST_DISPLAY_OPTIONS.map((option) => {
+                const active = postDisplayMode === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    tabIndex={active ? 0 : -1}
+                    disabled={savingPostDisplay}
+                    onClick={() => handlePostDisplayChange(option.value)}
+                    className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left border transition-colors disabled:opacity-60 ${
+                      active
+                        ? 'border-foreground bg-background'
+                        : 'border-transparent bg-background/60 hover:bg-background'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">{option.label}</span>
+                      <span className="block text-xs text-zinc-500 truncate">{option.example}</span>
+                    </span>
+                    {active && <Check size={18} strokeWidth={2} className="shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           <Link 
             href="/settings/blocked"

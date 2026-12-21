@@ -14,6 +14,7 @@ import { ThemeColorMeta } from "@/components/ThemeColorMeta";
 import { CacheProvider } from "@/providers/CacheProvider";
 import { BackButtonHandler } from "@/components/BackButtonHandler";
 import { AuthenticatedAppFrame } from "@/components/AuthenticatedAppFrame";
+import { PostDisplayProvider } from "@/components/PostDisplayProvider";
 
 
 const APP_URL = 'https://sharableofc.vercel.app';
@@ -178,11 +179,13 @@ export default function RootLayout({
                 }}
               />
               <ThemeColorMeta />
-              <AuthenticatedAppFrame>{children}</AuthenticatedAppFrame>
+              <PostDisplayProvider>
+                <AuthenticatedAppFrame>{children}</AuthenticatedAppFrame>
                 <ThemedToaster />
                 <RealtimeNotifications />
                 <VisualEditsMessenger />
                 <MediaContextMenuBlocker />
+              </PostDisplayProvider>
                 </PresenceProvider>
                 </LanguageProvider>
               </NavigationHistoryProvider>

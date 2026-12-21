@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Heart, MessageCircle, Share2, MoreHorizontal, Trash2, Bookmark, Copy, Repeat, CornerRightDown, Settings2, Play, MapPin, Send, X } from 'lucide-react';
+import { Heart, MessageCircle, Share2, MoreVertical, Trash2, Bookmark, Copy, Repeat, CornerRightDown, Settings2, Play, Send, X } from 'lucide-react';
 import { Loader } from '@/components/ui/loader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
@@ -11,6 +11,8 @@ import { useRouter } from 'next/navigation';
 import { MentionText } from '@/components/MentionText';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { Drawer, DrawerContent } from '@/components/ui/drawer';
+import { usePostDisplay } from '@/components/PostDisplayProvider';
+import { formatPostDisplayName, isPostDisplayMode, type PostDisplayMode } from '@/lib/post-display';
 
 // Global video manager — only one video plays at a time across all PostCards
 const videoManager = {
@@ -39,6 +41,7 @@ interface PostCardProps {
     avatar_url?: string | null;
     username?: string;
     identity_tag?: string | null;
+    post_display_mode?: string | null;
   };
   content: string;
   media_url?: string | null;
@@ -224,7 +227,6 @@ export function PostCard({
   views_count: initialViews = 0,
   reposted_id,
   original_post,
-  created_at,
   onDelete,
   avatarSize = 40,
   isNested = false,
@@ -237,11 +239,9 @@ export function PostCard({
   initialReposted = false,
   initialSaved = false,
   isVisible = true,
-  location_name,
-  location_latitude,
-  location_longitude,
 }: PostCardProps) {
   const router = useRouter();
+  const { mode: currentUserDisplayMode } = usePostDisplay();
 
   // Convert a raw Supabase storage URL (or relative path) to our authenticated proxy URL
   const toProxyUrl = (url: string): string => {
@@ -299,7 +299,7 @@ export function PostCard({
   const [selectedCommentMenu, setSelectedCommentMenu] = useState<string | null>(null);
   const [newComment, setNewComment] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [showPostMenuSheet, setShowPostMenuSheet] = useState(false);
+  const [showPostMenu, setShowPostMenu] = useState(false);
   const [deleting, setDeleting] = useState(false);
     const [replyingTo, setReplyingTo] = useState<{ id: string; name: string } | null>(null);
     const [expandedReplies, setExpandedReplies] = useState<Set<string>>(new Set());
@@ -351,6 +351,15 @@ export function PostCard({
           }, []); // Only once on mount
 
         const commentInputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!showPostMenu) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowPostMenu(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showPostMenu]);
 
 
   const handleCommentChange = async (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -689,6 +698,14 @@ export function PostCard({
         : `${MEDIA_PROXY_BASE}/avatars/${user.avatar_url}`)
     : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.full_name || 'User')}`;
 
+  const authorDisplayMode: PostDisplayMode =
+    currentUserId && user_id && currentUserId === user_id
+      ? currentUserDisplayMode
+      : isPostDisplayMode(user.post_display_mode)
+        ? user.post_display_mode
+        : 'full_name';
+  const authorName = formatPostDisplayName(user, authorDisplayMode);
+
   // Format time helper
   const formatTime = (dateString: string) => {
     const date = new Date(dateString);
@@ -709,7 +726,7 @@ export function PostCard({
         <div className="p-4 border-b border-black/5 dark:border-white/5">
           <div className="flex items-center gap-2 text-zinc-500 mb-2">
             <Repeat className="w-4 h-4" />
-            <span className="text-sm font-medium">Reposted by {user.full_name}</span>
+            <span className="text-sm font-medium">Reposted by {authorName}</span>
           </div>
           <div className="bg-zinc-50 dark:bg-zinc-900/50 rounded-2xl p-4 border border-black/5 dark:border-white/5">
             <p className="text-zinc-500 italic">Original post unavailable</p>
@@ -722,7 +739,7 @@ export function PostCard({
       <div className="border-b border-black/5 dark:border-white/5 pb-2">
         <div className="px-4 py-2 flex items-center gap-2 text-zinc-500">
           <Repeat className="w-4 h-4" />
-          <span className="text-sm font-medium">Reposted by {user.full_name}</span>
+          <span className="text-sm font-medium">Reposted by {authorName}</span>
         </div>
         <PostCard 
           {...original_post} 
@@ -755,7 +772,7 @@ export function PostCard({
             <div className="flex flex-col gap-1.5 flex-1">
               <div className="flex items-center gap-1.5">
                 <Link href={`/${user.username || user_id}`} className="font-bold text-[16px] hover:underline leading-tight">
-                  {user.full_name}
+                  {authorName}
                 </Link>
                 {user.identity_tag && (
                   <VerifiedBadge identity_tag={user.identity_tag} />
@@ -770,13 +787,63 @@ export function PostCard({
             </div>
           </div>
           {!isNested && (
-            <button
-              onClick={() => setShowPostMenuSheet(true)}
-              className="p-3 text-zinc-400 hover:text-black dark:hover:text-white rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-              style={{ width: '48px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <MoreHorizontal size={24} strokeWidth={1.5} />
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowPostMenu((open) => !open)}
+                aria-label="Post options"
+                aria-haspopup="menu"
+                aria-expanded={showPostMenu}
+                className="p-3 text-zinc-400 hover:text-black dark:hover:text-white rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                style={{ width: '48px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <MoreVertical size={24} strokeWidth={1.5} />
+              </button>
+              <AnimatePresence>
+                {showPostMenu && (
+                  <>
+                    <div className="fixed inset-0 z-[60]" onClick={() => setShowPostMenu(false)} />
+                    <motion.div
+                      role="menu"
+                      aria-label="Post options"
+                      initial={{ opacity: 0, scale: 0.95, y: -6 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95, y: -6 }}
+                      transition={{ duration: 0.12 }}
+                      className="absolute right-0 top-full z-[70] w-48 origin-top-right overflow-hidden rounded-2xl border border-black/5 bg-white p-1 shadow-xl dark:border-white/10 dark:bg-zinc-900"
+                    >
+                      {currentUserId === user_id && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setShowPostMenu(false);
+                            setShowDeleteConfirm(true);
+                          }}
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-900/20"
+                        >
+                          <Trash2 size={18} strokeWidth={1.5} />
+                          Delete Post
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          navigator.clipboard.writeText(content);
+                          toast.success('Post text copied');
+                          setShowPostMenu(false);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+                      >
+                        <Copy size={18} strokeWidth={1.5} />
+                        Copy Text
+                      </button>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
           )}
         </div>
 
@@ -850,31 +917,15 @@ export function PostCard({
           </div>
         )}
 
-        {/* User Details: Username, Time, Location, Community */}
-        <div className="mb-3">
-          <div className="flex items-center gap-1.5 text-zinc-500 text-[13px] flex-wrap">
-            <span className="font-medium">@{user.username || 'user'}</span>
-            <span className="text-zinc-300 dark:text-zinc-700">•</span>
-            <span>{created_at ? formatTime(created_at) : 'now'}</span>
-            {location_name && (
-              <>
-                <span className="text-zinc-300 dark:text-zinc-700">•</span>
-                <div className="flex items-center gap-1">
-                  <MapPin size={12} strokeWidth={2} />
-                  <span>{location_name}</span>
-                </div>
-              </>
-            )}
-            {community && (
-              <>
-                <span className="text-zinc-300 dark:text-zinc-700">•</span>
-                <Link href={`/community/${community.id}`} className="text-blue-500 hover:underline font-medium">
-                  {community.name}
-                </Link>
-              </>
-            )}
+        {community && (
+          <div className="mb-3">
+            <div className="flex items-center gap-1.5 text-zinc-500 text-[13px] flex-wrap">
+              <Link href={`/community/${community.id}`} className="text-blue-500 hover:underline font-medium">
+                {community.name}
+              </Link>
+            </div>
           </div>
-        </div>
+        )}
 
             <div className="flex items-center justify-between pt-0 pb-1">
               <div className="flex items-center gap-2">
@@ -1156,55 +1207,6 @@ export function PostCard({
           </div>
         </DrawerContent>
       </Drawer>
-
-      <AnimatePresence>
-        {showPostMenuSheet && (
-          <>
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[60] bg-black/20 dark:bg-black/40 backdrop-blur-sm"
-              onClick={() => setShowPostMenuSheet(false)}
-            />
-            <motion.div
-              initial={{ opacity: 0, y: 100 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 100 }}
-              className="fixed bottom-0 left-0 right-0 z-[70] max-w-xl mx-auto bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom,16px)]"
-            >
-              <div className="w-12 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full mx-auto mt-3 mb-2" />
-              <div className="px-2 py-2">
-                {currentUserId === user_id && (
-                  <>
-                    <button 
-                      onClick={() => {
-                        setShowDeleteConfirm(true);
-                        setShowPostMenuSheet(false);
-                      }}
-                      className="w-full flex items-center gap-3 px-4 py-4 text-base font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors rounded-2xl"
-                    >
-                      <Trash2 size={20} strokeWidth={1.5} />
-                      Delete Post
-                    </button>
-                  </>
-                )}
-                <button 
-                  onClick={() => {
-                    navigator.clipboard.writeText(content);
-                    toast.success('Post text copied');
-                    setShowPostMenuSheet(false);
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-4 text-base font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-colors rounded-2xl"
-                >
-                  <Copy size={20} strokeWidth={1.5} />
-                  Copy Text
-                </button>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
 
           <Drawer open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
             <DrawerContent className="bg-zinc-100 dark:bg-zinc-900 border-black/10 dark:border-white/10 pb-8 rounded-t-3xl">

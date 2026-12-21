@@ -59,7 +59,7 @@ export default function PostPage() {
             views_count,
             is_community_post,
             community_id,
-            user:profiles!posts_author_id_fkey(id, full_name, username, avatar_url),
+            user:profiles!posts_author_id_fkey(id, full_name, username, avatar_url, post_display_mode),
             community:communities(id, name)
           `)
           .eq('slug', slug)
