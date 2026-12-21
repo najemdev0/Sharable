@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       .from('community_posts')
       .select(`
         *,
-        user:profiles!community_posts_user_id_fkey(id, full_name, username, avatar_url),
+        user:profiles!community_posts_user_id_fkey(id, full_name, username, avatar_url, post_display_mode),
         likes:community_post_likes(count),
         comments:community_post_comments(count)
       `, { count: 'exact' })
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       })
       .select(`
         *,
-        user:profiles!community_posts_user_id_fkey(id, full_name, username, avatar_url),
+        user:profiles!community_posts_user_id_fkey(id, full_name, username, avatar_url, post_display_mode),
         likes:community_post_likes(count),
         comments:community_post_comments(count)
       `)

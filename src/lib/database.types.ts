@@ -26,6 +26,7 @@ export interface Database {
           following_count: number
           created_at: string
           updated_at: string
+          post_display_mode?: string | null
         }
         Insert: {
           id?: string
@@ -41,6 +42,7 @@ export interface Database {
           following_count?: number
           created_at?: string
           updated_at?: string
+          post_display_mode?: string | null
         }
         Update: {
           id?: string
@@ -56,6 +58,7 @@ export interface Database {
           following_count?: number
           created_at?: string
           updated_at?: string
+          post_display_mode?: string | null
         }
       }
       communities: {

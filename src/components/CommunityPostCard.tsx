@@ -52,6 +52,7 @@ export default function CommunityPostCard({
         avatar_url: post.user?.avatar_url || null,
         username: post.user?.username,
         identity_tag: null,
+        post_display_mode: post.user?.post_display_mode ?? null,
       }}
       content={post.content || ''}
       media_url={mediaUrl}

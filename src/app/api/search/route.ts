@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
             media_url,
             media_type,
             created_at,
-            user:profiles(id, full_name, username, avatar_url)
+            user:profiles(id, full_name, username, avatar_url, post_display_mode)
           `)
           .order('created_at', { ascending: false })
           .limit(10);
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
             media_url,
             media_type,
             created_at,
-            user:profiles(id, full_name, username, avatar_url)
+            user:profiles(id, full_name, username, avatar_url, post_display_mode)
           `)
           .order('created_at', { ascending: false })
           .limit(5),
@@ -140,7 +140,7 @@ export async function GET(req: NextRequest) {
               media_url,
               media_type,
               created_at,
-              user:profiles(id, full_name, username, avatar_url)
+              user:profiles(id, full_name, username, avatar_url, post_display_mode)
             `)
             .ilike('content', searchTerm)
             .order('created_at', { ascending: false })
@@ -174,7 +174,7 @@ export async function GET(req: NextRequest) {
           media_url,
           media_type,
           created_at,
-          user:profiles(id, full_name, username, avatar_url)
+          user:profiles(id, full_name, username, avatar_url, post_display_mode)
         `)
         .ilike('content', searchTerm)
         .order('created_at', { ascending: false })

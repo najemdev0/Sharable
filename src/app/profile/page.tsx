@@ -269,7 +269,7 @@ export default function ProfilePage() {
 
           const { data: postsData } = await supabase
             .from('posts')
-            .select('*, user:profiles!posts_author_id_fkey(id, full_name, avatar_url, username)')
+            .select('*, user:profiles!posts_author_id_fkey(id, full_name, avatar_url, username, post_display_mode)')
             .eq('user_id', user.id)
             .order('created_at', { ascending: false });
 
@@ -292,7 +292,7 @@ export default function ProfilePage() {
             .select(`
                 post:posts(
                   *,
-                  user:profiles!posts_author_id_fkey(id, full_name, avatar_url, username)
+                  user:profiles!posts_author_id_fkey(id, full_name, avatar_url, username, post_display_mode)
                 )
             `)
             .eq('user_id', user.id)
