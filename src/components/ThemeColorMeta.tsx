@@ -3,32 +3,41 @@
 import { useEffect } from 'react';
 import { useTheme } from 'next-themes';
 
+const STATUS_BAR_COLORS = {
+  light: '#ffffff',
+  dark: '#000000',
+} as const;
+
+function applyThemeColor(theme: string | undefined) {
+  const resolved: keyof typeof STATUS_BAR_COLORS =
+    theme === 'dark' || theme === 'light'
+      ? theme
+      : window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+
+  const color = STATUS_BAR_COLORS[resolved];
+  const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+
+  if (metas.length === 0) {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = color;
+    document.head.appendChild(meta);
+    return;
+  }
+
+  for (const meta of metas) {
+    meta.removeAttribute('media');
+    meta.content = color;
+  }
+}
+
 export function ThemeColorMeta() {
   const { resolvedTheme } = useTheme();
 
   useEffect(() => {
-    // resolvedTheme can be undefined on first render — fall back to system preference
-    let theme = resolvedTheme;
-    if (!theme) {
-      theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-    const statusBarColor = theme === 'dark' ? '#111111' : '#f0f0f0';
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.name = 'theme-color';
-      document.head.appendChild(meta);
-    }
-    meta.content = statusBarColor;
-
-    // Remove border from status bar by ensuring viewport-fit=cover
-    let viewportMeta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-    if (viewportMeta) {
-      const currentContent = viewportMeta.getAttribute('content') || '';
-      if (!currentContent.includes('viewport-fit')) {
-        viewportMeta.setAttribute('content', currentContent + ', viewport-fit=cover');
-      }
-    }
+    applyThemeColor(resolvedTheme);
   }, [resolvedTheme]);
 
   return null;
