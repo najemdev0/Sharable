@@ -294,6 +294,7 @@ export default function CreatePostPage() {
         body: JSON.stringify({
           heading,
           content: content.trim(),
+          topic: selectedTopic,
           mediaUrls,
           mediaTypes,
           location,

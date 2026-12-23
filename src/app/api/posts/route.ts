@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/server-client';
 import { getAuthenticatedUserId } from '@/lib/auth-utils';
+import { getFeedConfig } from '@/lib/feed/config';
+import { checkRateLimit } from '@/lib/feed/rate-limit';
+import { initializePostBoost } from '@/lib/feed/server/distribution';
+import { normalizeTopic } from '@/lib/feed/validation';
 
 function cleanSlug(value: string) {
   return value
@@ -18,9 +22,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const config = getFeedConfig();
+    const rateLimit = checkRateLimit(`post:${profileId}`, config.antiAbuse.postPerHour, 3_600_000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: 'You are posting too fast. Try again later.' },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(rateLimit.retryAfterMs / 1000)) } },
+      );
+    }
+
     const body = await request.json();
     const content = typeof body.content === 'string' ? body.content.trim() : '';
     const heading = typeof body.heading === 'string' ? body.heading.trim() : '';
+    const topic = normalizeTopic(body.topic);
     const mediaUrls = Array.isArray(body.mediaUrls) ? body.mediaUrls.filter((url: unknown): url is string => typeof url === 'string') : [];
     const mediaTypes = Array.isArray(body.mediaTypes) ? body.mediaTypes.filter((type: unknown): type is string => typeof type === 'string') : [];
 
@@ -53,6 +67,7 @@ export async function POST(request: Request) {
         user_id: profileId,
         title,
         content,
+        topic,
         image_url: mediaUrls[0] || null,
         media_url: mediaUrls[0] || null,
         media_type: mediaTypes[0] || null,
@@ -63,10 +78,23 @@ export async function POST(request: Request) {
         location_longitude: typeof body.longitude === 'number' ? body.longitude : null,
         slug,
       })
-      .select('id, post_number, slug')
+      .select('id, post_number, slug, created_at')
       .single();
 
     if (error) throw error;
+
+    // Initial 100-point boost + stage 1 distribution (20 unique recipients).
+    // A boost failure must never block publishing.
+    try {
+      await initializePostBoost(supabaseAdmin, {
+        id: data.id,
+        authorId: profileId,
+        createdAt: data.created_at,
+      });
+    } catch (boostError) {
+      console.error('[posts/create] initial boost failed:', boostError);
+    }
+
     return NextResponse.json({ success: true, data });
   } catch (error: any) {
     console.error('[posts/create] error:', error);

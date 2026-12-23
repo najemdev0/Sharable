@@ -13,7 +13,6 @@ import { PostSkeleton } from '@/components/PostSkeleton';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { useScrollDirection } from '@/hooks/use-scroll-direction';
-import { sortByTrending } from '@/lib/trending';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { useCache } from '@/providers/CacheProvider';
 
@@ -24,7 +23,6 @@ type UserPostStatus = {
 };
 
 const PAGE_SIZE = 10;
-const TRENDING_FETCH_MULTIPLIER = 3;
 
 type Post = {
   id: string;
@@ -50,7 +48,7 @@ type Profile = {
 
 type HomePageState = {
   posts: Post[];
-  offset: number;
+  cursor: string | null;
   hasMore: boolean;
   feedMode: 'explore' | 'following';
   profile: Profile | null;
@@ -74,7 +72,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [offset, setOffset] = useState(0);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [mainMenuOpen, setMainMenuOpen] = useState(false);
   const [feedMode, setFeedMode] = useState<'explore' | 'following'>('explore');
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -95,7 +93,7 @@ export default function HomePage() {
     
     if (cachedState) {
       setPosts(cachedState.posts);
-      setOffset(cachedState.offset);
+      setCursor(cachedState.cursor ?? null);
       setHasMore(cachedState.hasMore);
       setProfile(cachedState.profile);
       setCurrentUser(cachedState.currentUser);
@@ -110,7 +108,7 @@ export default function HomePage() {
     const cacheKey = getCacheKey(feedMode);
     const state: HomePageState = {
       posts,
-      offset,
+      cursor,
       hasMore,
       feedMode,
       profile,
@@ -120,7 +118,7 @@ export default function HomePage() {
       followingIds,
     };
     cache.setCached(cacheKey, state);
-  }, [posts, offset, hasMore, feedMode, profile, currentUser, currentUserProfile, userPostStatus, followingIds, cache]);
+  }, [posts, cursor, hasMore, feedMode, profile, currentUser, currentUserProfile, userPostStatus, followingIds, cache]);
 
   const handleDeletePost = (postId: string) => {
     setPosts(prev => prev.filter(p => p.id !== postId));
@@ -151,7 +149,7 @@ export default function HomePage() {
     return () => visibilityObserver.current?.disconnect();
   }, []);
 
-  const fetchPosts = useCallback(async (currentOffset: number, mode: typeof feedMode, isLoadMore: boolean = false) => {
+  const fetchPosts = useCallback(async (currentCursor: string | null, mode: typeof feedMode, isLoadMore: boolean = false) => {
     if (!isLoadMore) setLoading(true);
     else setLoadingMore(true);
 
@@ -196,76 +194,30 @@ export default function HomePage() {
         }
       }
 
-      let fetchedPosts: Post[] = [];
+      // Hybrid feed (explore) and following feed are ranked server-side by the
+      // feed algorithm and returned as cursor-paginated pages.
+      const params = new URLSearchParams({
+        mode: mode === 'following' ? 'following' : 'hybrid',
+        limit: String(PAGE_SIZE),
+      });
+      if (currentCursor) params.set('cursor', currentCursor);
 
-      if (mode === 'explore') {
-        const fetchSize = PAGE_SIZE * TRENDING_FETCH_MULTIPLIER;
-        const { data, error } = await supabase
-          .from('posts')
-          .select('*, user:profiles!posts_author_id_fkey(id, full_name, avatar_url, username, post_display_mode)')
-          .order('created_at', { ascending: false })
-          .range(currentOffset, currentOffset + fetchSize - 1);
-
-        if (error) throw error;
-
-        let mapped = (data || [])
-          .filter((post: any) => post.user)
-          .map((post: any) => {
-            const urls = post.media_urls || (post.media_url ? [post.media_url] : []);
-            const types = post.media_types || (post.media_type ? [post.media_type] : urls.map((u: string) => {
-              if (/\.(mp4|webm|mov|avi)$/i.test(u) || u.includes('video')) return 'video';
-              if (/\.(mp3|wav|ogg|aac|flac|m4a)$/i.test(u) || u.includes('audio')) return 'audio';
-              return 'image';
-            }));
-            return { ...post, media_urls: urls, media_types: types };
-          });
-
-        fetchedPosts = sortByTrending(mapped).slice(0, PAGE_SIZE);
-      } else if (mode === 'following') {
-        let query = supabase
-          .from('posts')
-          .select('*, user:profiles!posts_author_id_fkey(id, full_name, avatar_url, username, post_display_mode)');
-
-        if (!user) {
-          query = query.order('created_at', { ascending: false });
-        } else {
-          const { data: followsData, error: followsError } = await supabase
-            .from('follows')
-            .select('following_id')
-            .eq('follower_id', user.id);
-
-          if (followsError) throw followsError;
-
-          const followingIds = (followsData || []).map(f => f.following_id);
-          query = query
-            .in('user_id', [...followingIds, user.id])
-            .order('created_at', { ascending: false });
-        }
-
-        query = query.range(currentOffset, currentOffset + PAGE_SIZE - 1);
-        const { data, error } = await query;
-        if (error) throw error;
-        fetchedPosts = (data || [])
-          .filter((post: any) => post.user)
-          .map((post: any) => {
-            const urls = post.media_urls || (post.media_url ? [post.media_url] : []);
-            const types = post.media_types || (post.media_type ? [post.media_type] : urls.map((u: string) => {
-              if (/\.(mp4|webm|mov|avi)$/i.test(u) || u.includes('video')) return 'video';
-              if (/\.(mp3|wav|ogg|aac|flac|m4a)$/i.test(u) || u.includes('audio')) return 'audio';
-              return 'image';
-            }));
-            return { ...post, media_urls: urls, media_types: types };
-          });
-
-      }
+      const feedResponse = await fetch(`/api/feed?${params.toString()}`, { cache: 'no-store' });
+      if (!feedResponse.ok) throw new Error(`Feed request failed (${feedResponse.status})`);
+      const feedPayload = await feedResponse.json();
+      const fetchedPosts: Post[] = Array.isArray(feedPayload.posts) ? feedPayload.posts : [];
 
       if (isLoadMore) {
-        setPosts(prev => [...prev, ...fetchedPosts]);
+        setPosts(prev => {
+          const existingIds = new Set(prev.map(p => p.id));
+          return [...prev, ...fetchedPosts.filter(p => !existingIds.has(p.id))];
+        });
       } else {
         setPosts(fetchedPosts);
       }
 
-      setHasMore(fetchedPosts.length === PAGE_SIZE);
+      setCursor(typeof feedPayload.nextCursor === 'string' ? feedPayload.nextCursor : null);
+      setHasMore(Boolean(feedPayload.nextCursor));
     } catch (error) {
       console.error('Error fetching posts:', error);
       toast.error('Failed to load posts');
@@ -278,16 +230,14 @@ export default function HomePage() {
   useEffect(() => {
     if (initialFetchRef.current === feedMode) return;
     initialFetchRef.current = feedMode;
-    fetchPosts(0, feedMode, false);
+    fetchPosts(null, feedMode, false);
   }, [feedMode, fetchPosts]);
 
   const handleLoadMore = useCallback(() => {
-    if (!loading && !loadingMore && hasMore) {
-      const newOffset = offset + PAGE_SIZE;
-      setOffset(newOffset);
-      fetchPosts(newOffset, feedMode, true);
+    if (!loading && !loadingMore && hasMore && cursor) {
+      fetchPosts(cursor, feedMode, true);
     }
-  }, [loading, loadingMore, hasMore, offset, feedMode, fetchPosts]);
+  }, [loading, loadingMore, hasMore, cursor, feedMode, fetchPosts]);
 
   const lastPostRef = useCallback((node: HTMLDivElement | null) => {
     if (observer.current) observer.current.disconnect();
@@ -336,7 +286,8 @@ export default function HomePage() {
           onFeedModeChange={(mode) => {
             if (mode === 'explore' || mode === 'following') {
               setFeedMode(mode);
-              setOffset(0);
+              setCursor(null);
+              setHasMore(true);
               setPosts([]);
             }
           }} 
@@ -379,6 +330,7 @@ export default function HomePage() {
               <PostCard
                 {...post}
                 onDelete={handleDeletePost}
+                onHide={handleDeletePost}
                 avatarSize={40}
                 isFollower={post.user_id ? followingIds.has(post.user_id) : false}
                 currentUserId={currentUser?.id ?? null}

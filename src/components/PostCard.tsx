@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Heart, MessageCircle, Share2, MoreVertical, Trash2, Bookmark, Copy, Repeat, CornerRightDown, Settings2, Play, Send, X } from 'lucide-react';
+import { Heart, MessageCircle, Share2, MoreVertical, Trash2, Bookmark, Copy, Repeat, CornerRightDown, Settings2, Play, Send, X, EyeOff, Flag, UserX } from 'lucide-react';
 import { Loader } from '@/components/ui/loader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
@@ -56,6 +56,7 @@ interface PostCardProps {
   original_post?: any;
   created_at?: string;
   onDelete?: (postId: string) => void;
+  onHide?: (postId: string) => void;
   avatarSize?: number;
   isNested?: boolean;
   community?: { id: string; name: string };
@@ -228,6 +229,7 @@ export function PostCard({
   reposted_id,
   original_post,
   onDelete,
+  onHide,
   avatarSize = 40,
   isNested = false,
   isFollower = false,
@@ -447,25 +449,24 @@ export function PostCard({
     }
 
     const wasLiked = liked;
-    setLiked(!liked);
-    setLikesCount(liked ? likesCount - 1 : likesCount + 1);
+    setLiked(!wasLiked);
+    setLikesCount(wasLiked ? Math.max(0, likesCount - 1) : likesCount + 1);
     setLiking(true);
 
     try {
-      if (wasLiked) {
-        await supabase
-          .from('post_likes')
-          .delete()
-          .eq('user_id', currentUserId)
-          .eq('post_id', id);
-      } else {
-        await supabase
-          .from('post_likes')
-          .insert({ user_id: currentUserId, post_id: id });
-      }
+      // Likes are validated and point-awarded server-side (one like point per
+      // user per post, duplicates ignored by the database).
+      const response = await fetch(`/api/posts/${id}/like`, {
+        method: wasLiked ? 'DELETE' : 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Like request failed');
+      const result = await response.json();
+      setLiked(Boolean(result.liked));
+      if (typeof result.likesCount === 'number') setLikesCount(result.likesCount);
     } catch (error) {
       setLiked(wasLiked);
-      setLikesCount(wasLiked ? likesCount + 1 : likesCount - 1);
+      setLikesCount(likesCount);
       toast.error('Failed to like post');
     } finally {
       setLiking(false);
@@ -502,23 +503,17 @@ export function PostCard({
 
     setReposting(true);
     try {
-      if (reposted) {
-        await supabase
-          .from('reposts')
-          .delete()
-          .eq('user_id', currentUserId)
-          .eq('post_id', id);
-        setReposted(false);
-        setRepostsCount(Math.max(0, repostsCount - 1));
-        toast.success('Repost removed');
-      } else {
-        await supabase
-          .from('reposts')
-          .insert({ user_id: currentUserId, post_id: id });
-        setReposted(true);
-        setRepostsCount(repostsCount + 1);
-        toast.success('Reposted!');
-      }
+      // Reposts are created and rewarded server-side (one repost point per
+      // user per post, duplicates ignored by the database).
+      const response = await fetch(`/api/posts/${id}/repost`, {
+        method: reposted ? 'DELETE' : 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Repost request failed');
+      const result = await response.json();
+      setReposted(Boolean(result.reposted));
+      if (typeof result.repostsCount === 'number') setRepostsCount(result.repostsCount);
+      toast.success(result.reposted ? 'Reposted!' : 'Repost removed');
       setShowRepostConfirm(false);
     } catch (error) {
       toast.error('Failed to repost');
@@ -527,47 +522,68 @@ export function PostCard({
     }
   };
 
+  const handleHidePost = async () => {
+    setShowPostMenu(false);
+    if (!currentUserId) {
+      toast.error('Please login to hide posts');
+      return;
+    }
+    try {
+      const response = await fetch(`/api/posts/${id}/hide`, { method: 'POST', credentials: 'include' });
+      if (!response.ok) throw new Error('Hide request failed');
+      toast.success('Post hidden from your feed');
+      onHide?.(id);
+    } catch (error) {
+      toast.error('Failed to hide post');
+    }
+  };
+
+  const handleReportPost = async () => {
+    setShowPostMenu(false);
+    if (!currentUserId) {
+      toast.error('Please login to report posts');
+      return;
+    }
+    try {
+      const response = await fetch(`/api/posts/${id}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ reason: 'inappropriate' }),
+      });
+      if (!response.ok) throw new Error('Report request failed');
+      toast.success('Post reported. Thanks for helping keep Sharable safe.');
+    } catch (error) {
+      toast.error('Failed to report post');
+    }
+  };
+
+  const handleBlockAuthor = async () => {
+    setShowPostMenu(false);
+    if (!currentUserId) {
+      toast.error('Please login to block users');
+      return;
+    }
+    if (!user_id) return;
+    try {
+      const response = await fetch(`/api/users/${user_id}/block`, { method: 'POST', credentials: 'include' });
+      if (!response.ok) throw new Error('Block request failed');
+      toast.success('User blocked. Their posts will no longer appear in your feed.');
+      onHide?.(id);
+    } catch (error) {
+      toast.error('Failed to block user');
+    }
+  };
+
   const handleOpenComments = async () => {
     setShowComments(!showComments);
     if (!showComments && comments.length === 0) {
       setLoadingComments(true);
       try {
-        const { data, error } = await supabase
-          .from('comments')
-          .select(`
-            id,
-            content,
-            created_at,
-            user_id,
-            votes_count,
-            user:profiles(full_name, avatar_url, username),
-            replies:comment_replies(
-              id,
-              content,
-              created_at,
-              user_id,
-              votes_count,
-              user:profiles(full_name, avatar_url, username)
-            )
-          `)
-          .eq('post_id', id)
-          .order('votes_count', { ascending: false });
-
-        if (error) throw error;
-        
-        // Supabase returns related data as an array even if it's a 1:1 relationship
-        // unless we use .single(), but we are fetching multiple comments.
-        // We need to map the data to match our Comment interface.
-        const formattedComments = (data || []).map((comment: any) => ({
-          ...comment,
-          user: Array.isArray(comment.user) ? comment.user[0] : comment.user,
-          replies: (comment.replies || []).map((reply: any) => ({
-            ...reply,
-            user: Array.isArray(reply.user) ? reply.user[0] : reply.user
-          }))
-        }));
-
-        setComments(formattedComments);
+        const response = await fetch(`/api/posts/${id}/comments`, { credentials: 'include' });
+        if (!response.ok) throw new Error('Failed to load comments');
+        const payload = await response.json();
+        setComments(Array.isArray(payload.data) ? payload.data : []);
       } catch (error) {
         toast.error('Failed to load comments');
       } finally {
@@ -584,37 +600,23 @@ export function PostCard({
 
     setSubmittingComment(true);
     try {
-      const { data, error } = await supabase
-        .from('comments')
-        .insert({
-          post_id: id,
-          user_id: currentUserId,
-          content: newComment,
-        })
-        .select(`
-          id,
-          content,
-          created_at,
-          user_id,
-          votes_count,
-          user:profiles(full_name, avatar_url, username)
-        `)
-        .single();
+      // Comments are validated and point-awarded server-side (one comment
+      // reward per user per post regardless of how many comments are posted).
+      const response = await fetch(`/api/posts/${id}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ content: newComment }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || 'Failed to post comment');
 
-      if (error) throw error;
-
-      // Ensure user is an object, not an array
-      const formattedComment = {
-        ...data,
-        user: Array.isArray(data.user) ? data.user[0] : data.user
-      };
-
-      setComments([formattedComment, ...comments]);
+      setComments([payload.data, ...comments]);
       setNewComment('');
       setCommentsCount(commentsCount + 1);
       toast.success('Comment posted!');
     } catch (error) {
-      toast.error('Failed to post comment');
+      toast.error(error instanceof Error ? error.message : 'Failed to post comment');
     } finally {
       setSubmittingComment(false);
     }
@@ -622,13 +624,21 @@ export function PostCard({
 
   const handleDeleteComment = async (commentId: string) => {
     try {
-      await supabase
-        .from('comments')
-        .delete()
-        .eq('id', commentId);
+      const response = await fetch(`/api/posts/${id}/comments?commentId=${commentId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!response.ok) throw new Error('Failed to delete comment');
+      const payload = await response.json();
 
-      setComments(comments.filter(c => c.id !== commentId));
-      setCommentsCount(Math.max(0, commentsCount - 1));
+      const withoutDeleted = (list: Comment[]): Comment[] =>
+        list
+          .filter(c => c.id !== commentId)
+          .map(c => ({ ...c, replies: (c.replies || []).filter(r => r.id !== commentId) }));
+
+      setComments(withoutDeleted(comments));
+      if (typeof payload.commentsCount === 'number') setCommentsCount(payload.commentsCount);
+      else setCommentsCount(Math.max(0, commentsCount - 1));
       toast.success('Comment deleted');
       setDeletingCommentId(null);
     } catch (error) {
@@ -837,6 +847,37 @@ export function PostCard({
                         <Copy size={18} strokeWidth={1.5} />
                         Copy Text
                       </button>
+                      {currentUserId !== user_id && (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={handleHidePost}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+                          >
+                            <EyeOff size={18} strokeWidth={1.5} />
+                            Hide Post
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={handleReportPost}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+                          >
+                            <Flag size={18} strokeWidth={1.5} />
+                            Report Post
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={handleBlockAuthor}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-900/20"
+                          >
+                            <UserX size={18} strokeWidth={1.5} />
+                            Block User
+                          </button>
+                        </>
+                      )}
                     </motion.div>
                   </>
                 )}
