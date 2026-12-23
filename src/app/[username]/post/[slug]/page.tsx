@@ -55,11 +55,15 @@ export default function PostPage() {
             location_longitude,
             likes_count,
             comments_count,
-            user:profiles!posts_author_id_fkey(id, full_name, username, avatar_url, post_display_mode)
+            reposts_count,
+            views_count,
+            is_community_post,
+            community_id,
+            user:profiles!posts_author_id_fkey(id, full_name, username, avatar_url, post_display_mode),
+            community:communities(id, name)
           `)
           .eq('slug', slug)
-          .limit(1)
-          .maybeSingle();
+          .single();
 
         if (postError || !postData) {
           setError('Post not found');
@@ -134,9 +138,16 @@ export default function PostPage() {
             media_types={post.media_types}
             likes_count={post.likes_count}
             comments_count={post.comments_count}
+            reposts_count={post.reposts_count}
+            views_count={post.views_count}
             created_at={post.created_at}
+            is_community_post={post.is_community_post}
+            community={post.community}
             currentUserId={currentUser?.id}
             currentUserProfile={currentUserProfile}
+            location_name={post.location_name}
+            location_latitude={post.location_latitude}
+            location_longitude={post.location_longitude}
           />
         </div>
       </div>

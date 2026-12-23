@@ -58,10 +58,16 @@ export function BottomNav() {
     const fetchUnreadCount = async () => {
       if (!userId) return;
       try {
-        const response = await fetch('/api/notifications?count=unread', { credentials: 'include', cache: 'no-store' });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (typeof data.count === 'number') setUnreadCount(data.count);
+        // Fetch unread alerts count instead of messages
+        const { count, error } = await supabase
+          .from('notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', userId)
+          .eq('read', false);
+        
+        if (!error && count !== null) {
+          setUnreadCount(count);
+        }
       } catch (error) {
         console.error('Error fetching unread count:', error);
       }
@@ -70,9 +76,25 @@ export function BottomNav() {
     useEffect(() => {
       if (!userId) return;
       fetchUnreadCount();
-      const interval = setInterval(fetchUnreadCount, 30000);
-      return () => clearInterval(interval);
-    }, [userId, pathname]);
+
+      // Subscribe to new alerts
+      const channel = supabase
+        .channel('unread_alerts')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notifications',
+          },
+          () => fetchUnreadCount()
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    }, [userId]);
 
     const navItems = [
       { href: '/home', icon: Home },

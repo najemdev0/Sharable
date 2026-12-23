@@ -228,20 +228,24 @@ export default function CreatePostPage() {
     const slots = 3 - mediaFiles.length;
     if (slots <= 0) return;
     const toProcess = files.slice(0, slots);
-    const loadingId = toast.loading('Processing image…');
+    const loadingId = toast.loading('Processing media…');
     const processed: File[] = [];
     try {
       for (const file of toProcess) {
-        if (!file.type.startsWith('image/')) continue;
-        // Compress to max 800 KB, max 1080 px, convert to WebP
-        const comp = await imageCompression(file, {
-          maxSizeMB: 0.8,
-          maxWidthOrHeight: 1080,
-          useWebWorker: true,
-          fileType: 'image/webp',
-          initialQuality: 0.82,
-        });
-        processed.push(new File([comp], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' }));
+        if (file.type.startsWith('image/')) {
+          // Compress to max 800 KB, max 1080 px, convert to WebP
+          const comp = await imageCompression(file, {
+            maxSizeMB: 0.8,
+            maxWidthOrHeight: 1080,
+            useWebWorker: true,
+            fileType: 'image/webp',
+            initialQuality: 0.82,
+          });
+          processed.push(new File([comp], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' }));
+        } else {
+          // video / audio — accept as-is
+          processed.push(file);
+        }
       }
       if (processed.length) {
         const newFiles = [...mediaFiles, ...processed];
@@ -282,7 +286,7 @@ export default function CreatePostPage() {
         const up = await fetch(signedUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
         if (!up.ok) throw new Error('Upload failed');
         mediaUrls.push(publicUrl);
-        mediaTypes.push('image');
+        mediaTypes.push(file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'image');
       }
       const postResponse = await fetch('/api/posts', {
         method: 'POST',
@@ -299,7 +303,18 @@ export default function CreatePostPage() {
       });
       const postResult = await postResponse.json();
       if (!postResponse.ok) throw new Error(postResult.error || 'Failed to create post');
+      const postData = postResult.data;
       toast.success('Post shared!');
+      // Notifications (non-blocking)
+      const postId = postData?.id ?? null;
+      void (async () => {
+        try {
+          const { data: followers } = await supabase.from('follows').select('follower_id').eq('following_id', profile!.id);
+          if (!followers?.length) return;
+          await supabase.from('notifications').insert(followers.map((f: any) => ({ user_id: f.follower_id, triggered_by: profile!.id, type: 'post', post_id: postId, is_read: false })));
+          followers.forEach((f: any) => fetch('/api/push-notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: f.follower_id, title: profile!.full_name || profile!.username || 'Someone', body: content.trim().slice(0, 100) || 'Shared a new post', url: `/${profile!.username}/post/${postData!.slug}` }) }).catch(() => {}));
+        } catch { /* ignore */ }
+      })();
       router.push('/home');
     } catch (err) {
       console.error('[create-post]', err);
@@ -481,19 +496,73 @@ export default function CreatePostPage() {
 
       {/* ─── Bottom toolbar 64px ───────────────────────────────────────────── */}
       <div className="flex items-center px-2 bg-background border-t border-black/5 dark:border-white/5 h-16 shrink-0">
-        <input ref={fileInputRef} type="file" accept="image/*" multiple onChange={handleFileSelect} className="hidden" />
+        <input ref={fileInputRef}  type="file" accept="image/*,video/*" multiple onChange={handleFileSelect} className="hidden" />
+        <input ref={audioInputRef} type="file" accept="audio/*"         multiple onChange={handleFileSelect} className="hidden" />
 
+        {/* Left side: Gallery, Stickers, Music */}
         <div className="flex items-center gap-0 flex-1">
+          {/* Gallery */}
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={mediaFiles.length >= 3}
-            title="Add image"
-            aria-label="Add image"
+            title="Gallery"
             className="p-2.5 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-foreground hover:bg-black/8 dark:hover:bg-white/8 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <ImageIcon className="w-6 h-6" />
           </button>
-          <span className="text-sm text-zinc-500 ml-1">Add an image (up to 3)</span>
+
+          {/* Stickers */}
+          <button
+            title="Stickers"
+            onClick={() => setShowStickers(true)}
+            className="p-2.5 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-foreground hover:bg-black/8 dark:hover:bg-white/8 transition-colors"
+          >
+            <Sticker className="w-6 h-6" />
+          </button>
+
+          {/* Music */}
+          <button
+            onClick={() => audioInputRef.current?.click()}
+            disabled={mediaFiles.length >= 3}
+            title="Music"
+            className="p-2.5 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-foreground hover:bg-black/8 dark:hover:bg-white/8 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            <Music className="w-6 h-6" />
+          </button>
+        </div>
+
+        {/* Right side: Topic, Location, Settings */}
+        <div className="flex items-center gap-0 flex-1 justify-end">
+          {/* Topic */}
+          <button
+            title="Topic"
+            onClick={() => setShowTopicSheet(true)}
+            className={`p-2.5 rounded-full transition-colors ${
+              selectedTopic
+                ? 'text-foreground hover:bg-black/8 dark:hover:bg-white/8'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-foreground hover:bg-black/8 dark:hover:bg-white/8'
+            }`}
+          >
+            <Tag className="w-6 h-6" />
+          </button>
+
+          {/* Location */}
+          <button
+            title="Location"
+            onClick={() => setShowLocation(true)}
+            className="p-2.5 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-foreground hover:bg-black/8 dark:hover:bg-white/8 transition-colors"
+          >
+            <MapPin className="w-6 h-6" />
+          </button>
+
+          {/* Post settings */}
+          <button
+            onClick={() => setShowSettings(true)}
+            title="Post settings"
+            className="p-2.5 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-foreground hover:bg-black/8 dark:hover:bg-white/8 transition-colors"
+          >
+            <Settings2 className="w-6 h-6" />
+          </button>
         </div>
       </div>
 

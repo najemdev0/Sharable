@@ -16,10 +16,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ user: null }, { status: 401 });
     }
 
-    // Get user profile (never return password_hash or other private columns)
+    // Get user profile
     const { data: profile, error: profileError } = await supabaseAdmin
       .from('profiles')
-      .select('id, user_id, username, full_name, avatar_url, bio, location, website, account_type, followers_count, following_count, post_display_mode, created_at')
+      .select('*')
       .or(`id.eq.${payload.userId},user_id.eq.${payload.userId}`)
       .single();
 
@@ -39,8 +39,8 @@ export async function GET(req: NextRequest) {
         profile
       }
     });
-    // Never cache the session response so logout/login state is always current.
-    response.headers.set('Cache-Control', 'no-store');
+    // Cache session response for 60s — avoids DB hit on every page render
+    response.headers.set('Cache-Control', 'private, max-age=60, stale-while-revalidate=30');
     return response;
   } catch (error: any) {
     return NextResponse.json({ user: null, error: error.message }, { status: 500 });
