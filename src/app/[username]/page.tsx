@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { PostCard } from '@/components/PostCard';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { BottomNav } from '@/components/BottomNav';
-import { Calendar, User, MessageCircle, ArrowLeft, UserCircle, AtSign, Cake, Mars, Venus, Heart, CircleUser, Briefcase } from 'lucide-react';
+import { Calendar, User, ArrowLeft, UserCircle, AtSign, Cake, Mars, Venus, Heart, CircleUser, Briefcase } from 'lucide-react';
 import { Loader } from '@/components/ui/loader';
 import { ProfileSkeleton } from '@/components/ProfileSkeleton';
 import { useScrollDirection } from '@/hooks/use-scroll-direction';
@@ -16,7 +16,7 @@ import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { MentionText } from '@/components/MentionText';
 
-type Tab = 'posts' | 'stories' | 'saved' | 'about';
+type Tab = 'posts' | 'saved' | 'about';
 
 interface Profile {
   id: string;
@@ -49,7 +49,6 @@ export default function UserProfilePage() {
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [posts, setPosts] = useState<any[]>([]);
-  const [userStories, setUserStories] = useState<any[]>([]);
   const [savedPosts, setSavedPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('posts');
@@ -94,17 +93,6 @@ export default function UserProfilePage() {
           setPosts(postsData);
         }
 
-        // Fetch user stories
-        const { data: storiesData } = await supabase
-          .from('stories')
-          .select('id, content, bg_color, photo_url, created_at')
-          .eq('user_id', profileData.id)
-          .order('created_at', { ascending: false });
-
-        if (storiesData) {
-          setUserStories(storiesData);
-        }
-
         const countsRes = await fetch(`/api/follow?user_id=${profileData.id}`);
         const countsData = await countsRes.json();
         setFollowersCount(countsData.followers_count || 0);
@@ -122,32 +110,6 @@ export default function UserProfilePage() {
 
     fetchProfile();
   }, [username, router]);
-
-  const handleMessage = async () => {
-    if (!currentUserId || !profile) {
-      toast.error('Please login to message');
-      return;
-    }
-
-    try {
-      const res = await fetch('/api/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user1_id: currentUserId,
-          user2_id: profile.id,
-        }),
-      });
-
-      if (res.ok) {
-        router.push('/messages');
-      } else {
-        toast.error('Failed to start conversation');
-      }
-    } catch (error) {
-      toast.error('Something went wrong');
-    }
-  };
 
   const handleFollow = async () => {
     if (!currentUserId || !profile) {
@@ -316,12 +278,6 @@ export default function UserProfilePage() {
 
           <div className="flex gap-3 mt-6 mb-6">
             <button
-              onClick={handleMessage}
-              className="flex-1 flex items-center justify-center px-4 py-2.5 bg-zinc-100 dark:bg-zinc-900 text-foreground font-bold text-sm rounded-full border border-black/10 dark:border-white/10 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
-            >
-              Message
-            </button>
-            <button
               onClick={handleFollow}
               disabled={followLoading}
               className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 font-bold text-sm rounded-full transition-colors disabled:opacity-50 ${
@@ -349,21 +305,6 @@ export default function UserProfilePage() {
               />
             )}
           </button>
-
-            <button
-              onClick={() => setActiveTab('stories')}
-              className={`flex-1 py-3 text-sm font-bold transition-colors relative ${
-                activeTab === 'stories' ? 'text-foreground' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
-              }`}
-            >
-              Stories
-              {activeTab === 'stories' && (
-                <motion.div
-                  layoutId="activeTabUser"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-black dark:bg-white"
-                />
-              )}
-            </button>
 
             <button
               onClick={() => setActiveTab('saved')}
@@ -413,61 +354,6 @@ export default function UserProfilePage() {
               <h3 className="text-xl font-bold mb-2">No posts yet</h3>
               <p className="text-zinc-500 max-w-[240px]">
                 This user hasn't posted yet.
-              </p>
-            </div>
-          )
-        ) : activeTab === 'stories' ? (
-          userStories.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 px-4">
-              {userStories.map((story: any) => (
-                <Link
-                  key={story.id}
-                  href={`/create/story/view?id=${story.id}`}
-                  className="relative rounded-2xl overflow-hidden group"
-                  style={{ aspectRatio: '9/16' }}
-                >
-                  {story.photo_url ? (
-                    <img
-                      src={story.photo_url.startsWith('__posts__') ? `/api/media/posts/${story.photo_url.replace('__posts__', '')}` : story.photo_url.startsWith('/api/') ? story.photo_url : `/api/media/stories/${story.photo_url}`}
-                      alt="Story"
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 w-full h-full" style={{ backgroundColor: story.bg_color || '#18181b' }} />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                  {story.content && (
-                    <div className="absolute inset-0 flex items-center justify-center px-3">
-                      <p className="text-white text-sm font-medium text-center leading-snug line-clamp-4 drop-shadow-md">
-                        {story.content}
-                      </p>
-                    </div>
-                  )}
-                  <div className="absolute bottom-0 left-0 right-0 px-2.5 pb-2.5 flex items-center gap-2">
-                    <div className="w-10 h-10 rounded-full border-2 border-white/80 overflow-hidden bg-zinc-700 flex-shrink-0">
-                      <img
-                        src={avatarSrc}
-                        alt={profile?.full_name || 'User'}
-                        className="w-full h-full object-cover"
-                        onError={(e) => { (e.target as HTMLImageElement).src = `https://api.dicebear.com/7.x/avataaars/svg?seed=default`; }}
-                      />
-                    </div>
-                    <p className="text-white text-[13px] font-semibold leading-tight truncate">
-                      {profile?.full_name || profile?.username || 'User'}
-                    </p>
-                  </div>
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-              <div className="w-16 h-16 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mb-4">
-                <span className="text-2xl">📖</span>
-              </div>
-              <h3 className="text-xl font-bold mb-2">No stories yet</h3>
-              <p className="text-zinc-500 max-w-[240px]">
-                This user hasn't posted any stories yet.
               </p>
             </div>
           )

@@ -1,127 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSupabaseAdmin, getSupabasePublic } from '@/lib/supabase/server-client';
-import { verifyToken } from '@/lib/auth-utils';
+import { getSupabaseAdmin } from '@/lib/supabase/server-client';
+import { getAuthenticatedUserId } from '@/lib/auth-utils';
+import { loadAccessiblePost } from '@/lib/feed/server/access';
+import { addRepost, countPostReposts, removeRepost } from '@/lib/feed/server/repost-service';
+import { isValidUuid } from '@/lib/feed/validation';
 
-
-async function getAuthUserId(req: NextRequest): Promise<string | null> {
-  const token = req.cookies.get('sb-auth-token')?.value;
-  if (!token) return null;
-  const payload = await verifyToken(token);
-  return payload?.userId as string | null;
-}
-
+// Reposts are validated and rewarded server-side so repeated requests can
+// never farm points. The legacy endpoint shares the same service as
+// /api/posts/[id]/repost.
 export async function POST(req: NextRequest) {
-  const supabaseAdmin = getSupabaseAdmin();
-  try {
-    const authUserId = await getAuthUserId(req);
-    if (!authUserId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const authUserId = await getAuthenticatedUserId(req);
+  if (!authUserId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  try {
     const { user_id, post_id } = await req.json();
 
-    if (!user_id || !post_id) {
+    if (!isValidUuid(post_id) || !isValidUuid(user_id)) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
-
-    // Caller can only repost as themselves
     if (user_id !== authUserId) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    // Check if already reposted
-    const { data: existingRepost } = await supabaseAdmin
-      .from('reposts')
-      .select('id')
-      .eq('user_id', user_id)
-      .eq('post_id', post_id)
-      .single();
+    const supabaseAdmin = getSupabaseAdmin();
+    const access = await loadAccessiblePost(supabaseAdmin, post_id, authUserId);
+    if (!access.ok) return NextResponse.json({ error: access.error }, { status: access.status });
 
-    if (existingRepost) {
-      return NextResponse.json({ error: 'Already reposted' }, { status: 409 });
-    }
+    const result = await addRepost(supabaseAdmin, {
+      postId: post_id,
+      userId: authUserId,
+      authorId: access.post.authorId,
+    });
+    const repostsCount = await countPostReposts(supabaseAdmin, post_id);
 
-    // Insert into reposts table
-    const { error: repostError } = await supabaseAdmin
-      .from('reposts')
-      .insert({ user_id, post_id });
-
-    if (repostError) throw repostError;
-
-    // Create a new post row with reposted_id
-    const { data: newPost, error: postError } = await supabaseAdmin
-      .from('posts')
-      .insert({ 
-        user_id, 
-        reposted_id: post_id,
-        content: '' // Reposts don't have their own content for now as per requirement
-      })
-      .select()
-      .single();
-
-    if (postError) throw postError;
-
-    // Create notification for original poster
-    const { data: originalPost } = await supabaseAdmin
-      .from('posts')
-      .select('user_id')
-      .eq('id', post_id)
-      .single();
-
-    if (originalPost && originalPost.user_id !== user_id) {
-      await supabaseAdmin
-        .from('notifications')
-        .insert({
-          user_id: originalPost.user_id,
-          from_user_id: user_id,
-          type: 'repost',
-          post_id: post_id
-        });
-    }
-
-    return NextResponse.json({ success: true, data: newPost });
+    return NextResponse.json({
+      success: true,
+      alreadyReposted: !result.created,
+      awarded: result.awarded,
+      repostsCount,
+    });
   } catch (error: any) {
     console.error('Repost error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to repost' }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
-  const supabaseAdmin = getSupabaseAdmin();
-  try {
-    const authUserId = await getAuthUserId(req);
-    if (!authUserId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const authUserId = await getAuthenticatedUserId(req);
+  if (!authUserId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  try {
     const { user_id, post_id } = await req.json();
 
-    if (!user_id || !post_id) {
+    if (!isValidUuid(post_id) || !isValidUuid(user_id)) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
-
     if (user_id !== authUserId) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    // Delete from reposts table
-    const { error: repostError } = await supabaseAdmin
-      .from('reposts')
-      .delete()
-      .eq('user_id', user_id)
-      .eq('post_id', post_id);
+    const supabaseAdmin = getSupabaseAdmin();
+    await removeRepost(supabaseAdmin, { postId: post_id, userId: authUserId });
+    const repostsCount = await countPostReposts(supabaseAdmin, post_id);
 
-    if (repostError) throw repostError;
-
-    // Delete from posts table
-    const { error: postError } = await supabaseAdmin
-      .from('posts')
-      .delete()
-      .eq('user_id', user_id)
-      .eq('reposted_id', post_id);
-
-    if (postError) throw postError;
-
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, repostsCount });
   } catch (error: any) {
     console.error('Unrepost error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to remove repost' }, { status: 500 });
   }
 }
 
@@ -132,19 +77,19 @@ export async function GET(req: NextRequest) {
     const user_id = searchParams.get('user_id');
     const post_id = searchParams.get('post_id');
 
-    if (!user_id || !post_id) {
+    if (!isValidUuid(user_id) || !isValidUuid(post_id)) {
       return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
     }
 
-    const { data, error } = await supabaseAdmin
+    const { data } = await supabaseAdmin
       .from('reposts')
       .select('id')
       .eq('user_id', user_id)
       .eq('post_id', post_id)
-      .single();
+      .maybeSingle();
 
     return NextResponse.json({ isReposted: !!data });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error?.message || 'Failed to check repost' }, { status: 500 });
   }
 }

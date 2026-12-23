@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
+import { isBlockedApi, isBlockedPage } from '@/lib/blocked-features';
 
 function getJwtSecret() {
   const value = process.env.JWT_SECRET;
@@ -26,6 +27,11 @@ const publicPaths = [
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // Stories, Communities, and Chat/Messages are disabled for now.
+  if (isBlockedApi(pathname)) {
+    return NextResponse.json({ error: 'This feature is not available.' }, { status: 404 });
+  }
+
   // Skip public paths and static files
   if (
     publicPaths.includes(pathname) ||
@@ -44,13 +50,18 @@ export async function proxy(req: NextRequest) {
 
   try {
     await jwtVerify(token, getJwtSecret());
-    return NextResponse.next();
   } catch (error) {
     // If token is invalid, redirect to landing page
     const response = NextResponse.redirect(new URL('/', req.url));
     response.cookies.delete('sb-auth-token');
     return response;
   }
+
+  if (isBlockedPage(pathname)) {
+    return NextResponse.redirect(new URL('/home', req.url));
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {

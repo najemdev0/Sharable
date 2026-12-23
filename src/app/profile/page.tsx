@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 
-type Tab = 'posts' | 'stories' | 'saved' | 'about';
+type Tab = 'posts' | 'saved' | 'about';
 
 interface Profile {
   id: string;
@@ -45,7 +45,6 @@ export default function ProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [posts, setPosts] = useState<any[]>([]);
-  const [stories, setStories] = useState<any[]>([]);
   const [savedPosts, setSavedPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('posts');
@@ -277,16 +276,6 @@ export default function ProfilePage() {
             setPosts(postsData);
           }
 
-          const { data: storiesData } = await supabase
-            .from('stories')
-            .select('id, content, bg_color, photo_url, created_at')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false });
-
-          if (storiesData) {
-            setStories(storiesData);
-          }
-
           const { data: savedData } = await supabase
             .from('saved_posts')
             .select(`
@@ -456,20 +445,6 @@ export default function ProfilePage() {
               )}
             </button>
             <button
-              onClick={() => setActiveTab('stories')}
-              className={`flex-1 py-3 text-sm font-bold transition-colors relative ${
-                activeTab === 'stories' ? 'text-foreground' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
-              }`}
-            >
-              Stories
-              {activeTab === 'stories' && (
-                <motion.div
-                  layoutId="activeTab"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-black dark:bg-white"
-                />
-              )}
-            </button>
-            <button
               onClick={() => setActiveTab('saved')}
               onMouseDown={handleLongPressStart}
               onMouseUp={handleLongPressEnd}
@@ -531,60 +506,6 @@ export default function ProfilePage() {
                 <h3 className="text-xl font-bold mb-2">No posts yet</h3>
                 <p className="text-zinc-500 max-w-[240px]">
                   Share your first post with the world!
-                </p>
-              </div>
-            )
-          ) : activeTab === 'stories' ? (
-            stories.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3 px-4">
-                {stories.map((story) => (
-                  <Link
-                    key={story.id}
-                    href={`/create/story/view?id=${story.id}`}
-                    className="relative rounded-2xl overflow-hidden group"
-                    style={{ aspectRatio: '9/16' }}
-                  >
-                    {story.photo_url ? (
-                      <img
-                        src={story.photo_url.startsWith('__posts__') ? `/api/media/posts/${story.photo_url.replace('__posts__', '')}` : story.photo_url.startsWith('/api/') ? story.photo_url : `/api/media/stories/${story.photo_url}`}
-                        alt="Story"
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 w-full h-full" style={{ backgroundColor: story.bg_color || '#18181b' }} />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    {story.content && (
-                      <div className="absolute inset-0 flex items-center justify-center px-3">
-                        <p className="text-white text-sm font-medium text-center leading-snug line-clamp-4 drop-shadow-md">
-                          {story.content}
-                        </p>
-                      </div>
-                    )}
-                    <div className="absolute bottom-0 left-0 right-0 px-2.5 pb-2.5 flex items-center gap-2">
-                      <div className="w-10 h-10 rounded-full border-2 border-white/80 overflow-hidden bg-zinc-700 flex-shrink-0">
-                        {avatarSrc ? (
-                          <img src={avatarSrc} alt={profile?.full_name || 'User'} className="w-full h-full object-cover" />
-                        ) : (
-                          <UserCircle size={40} strokeWidth={1} className="text-zinc-400 w-full h-full" />
-                        )}
-                      </div>
-                      <p className="text-white text-[13px] font-semibold leading-tight truncate">
-                        {profile?.full_name || profile?.username || 'User'}
-                      </p>
-                    </div>
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-                <div className="w-16 h-16 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mb-4">
-                  <span className="text-2xl">📖</span>
-                </div>
-                <h3 className="text-xl font-bold mb-2">No stories yet</h3>
-                <p className="text-zinc-500 max-w-[240px]">
-                  Share your first story!
                 </p>
               </div>
             )
