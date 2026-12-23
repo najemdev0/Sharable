@@ -44,6 +44,16 @@ export async function POST(req: NextRequest) {
       throw error;
     }
 
+    const { error: notificationError } = await supabaseAdmin.from('notifications').insert({
+      user_id: following_id,
+      triggered_by: follower_id,
+      type: 'follow',
+      is_read: false,
+    });
+    if (notificationError) {
+      console.error('[follow] notification error:', notificationError);
+    }
+
     return NextResponse.json({ success: true, data });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -74,6 +84,13 @@ export async function DELETE(req: NextRequest) {
       .eq('following_id', following_id);
 
     if (error) throw error;
+
+    await supabaseAdmin
+      .from('notifications')
+      .delete()
+      .eq('user_id', following_id)
+      .eq('triggered_by', follower_id)
+      .eq('type', 'follow');
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

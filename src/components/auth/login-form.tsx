@@ -23,6 +23,7 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
   const { t } = useLanguage();
   const [formData, setFormData] = useState({
     username: '',
@@ -103,7 +104,12 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
               <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-[0.1em]">
                 {t('password')}
               </label>
-              <button type="button" className="text-[10px] text-neutral-500 hover:text-foreground transition-colors">
+              <button
+                type="button"
+                onClick={() => setShowForgotHelp((prev) => !prev)}
+                aria-expanded={showForgotHelp}
+                className="text-[10px] text-neutral-500 hover:text-foreground transition-colors"
+              >
                 {t('forgot')}
               </button>
             </div>
@@ -125,6 +131,15 @@ export function LoginForm({ onSuccess, onSwitchToRegister }: LoginFormProps) {
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
             </div>
+            {showForgotHelp && (
+              <p className="text-xs text-neutral-500 leading-relaxed ml-1 pt-1" role="status">
+                Password reset is handled by our team during the first release. Email{' '}
+                <a href="mailto:support@sharable.com" className="text-foreground font-semibold hover:underline underline-offset-4">
+                  support@sharable.com
+                </a>{' '}
+                from your account username and we&apos;ll help you regain access.
+              </p>
+            )}
           </div>
 
           <button

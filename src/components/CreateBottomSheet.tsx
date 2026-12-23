@@ -1,7 +1,7 @@
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, BookOpen, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import Link from 'next/link';
 
 interface CreateBottomSheetProps {
@@ -37,7 +37,7 @@ export function CreateBottomSheet({ isOpen, onClose }: CreateBottomSheetProps) {
 
               {/* Title */}
               <h2 className="text-xl font-bold mb-2 text-foreground">Create</h2>
-              <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-6">Share your thoughts and stories with the world</p>
+              <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-6">Share your thoughts with the world</p>
 
               {/* Options */}
               <div className="space-y-3 mb-6">
@@ -54,17 +54,6 @@ export function CreateBottomSheet({ isOpen, onClose }: CreateBottomSheetProps) {
                     <p className="text-sm text-neutral-500">Share your thoughts with the world</p>
                   </div>
                 </Link>
-
-                {/* Story option - disabled for now */}
-                <div className="flex items-center gap-4 p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800 opacity-50 cursor-not-allowed">
-                  <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
-                    <BookOpen className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-foreground">Create Story</p>
-                    <p className="text-sm text-neutral-500">Coming soon</p>
-                  </div>
-                </div>
               </div>
 
               {/* Close button */}
