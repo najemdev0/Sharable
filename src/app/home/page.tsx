@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { PostCard } from '@/components/PostCard';
 import { BottomNav } from '@/components/BottomNav';
-import { Settings2, Share2, MessageCircle, UserCircle, Plus } from 'lucide-react';
+import { Menu, Share2, Settings, UserCircle, Plus } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { MainMenu } from '@/components/MainMenu';
 import { Loader } from '@/components/ui/loader';
@@ -220,31 +220,6 @@ export default function HomePage() {
             return { ...post, media_urls: urls, media_types: types };
           });
 
-        const { data: communityData } = await supabase
-          .from('community_posts')
-          .select(`
-            *,
-            user:profiles!community_posts_user_id_fkey(id, full_name, username, avatar_url, post_display_mode),
-            community:communities(id, name),
-            likes:community_post_likes(count),
-            comments:community_post_comments(count)
-          `)
-          .order('created_at', { ascending: false })
-          .range(currentOffset, currentOffset + (fetchSize - 1));
-
-        if (communityData) {
-          const formattedCommunityPosts = communityData.filter((post: any) => post.user).map((post: any) => {
-            const urls = post.media_urls || (post.media_url ? [post.media_url] : []);
-            const types = post.media_types || (post.media_type ? [post.media_type] : urls.map((u: string) => {
-              if (/\.(mp4|webm|mov|avi)$/i.test(u) || u.includes('video')) return 'video';
-              if (/\.(mp3|wav|ogg|aac|flac|m4a)$/i.test(u) || u.includes('audio')) return 'audio';
-              return 'image';
-            }));
-            return { ...post, media_urls: urls, media_types: types, is_community_post: true };
-          });
-          mapped = [...mapped, ...formattedCommunityPosts];
-        }
-
         fetchedPosts = sortByTrending(mapped).slice(0, PAGE_SIZE);
       } else if (mode === 'following') {
         let query = supabase
@@ -282,39 +257,6 @@ export default function HomePage() {
             return { ...post, media_urls: urls, media_types: types };
           });
 
-        const { data: communityData } = await supabase
-          .from('community_posts')
-          .select(`
-            *,
-            user:profiles!community_posts_user_id_fkey(id, full_name, username, avatar_url, post_display_mode),
-            community:communities(id, name),
-            likes:community_post_likes(count),
-            comments:community_post_comments(count)
-          `)
-          .order('created_at', { ascending: false });
-
-        if (communityData) {
-          const { data: followsData } = await supabase
-            .from('follows')
-            .select('following_id')
-            .eq('follower_id', user?.id);
-
-          const followingIds = (followsData || []).map(f => f.following_id);
-          const formattedCommunityPosts = communityData
-            .filter((post: any) => post.user && (followingIds.includes(post.user_id) || post.user_id === user?.id))
-            .map((post: any) => {
-              const urls = post.media_urls || (post.media_url ? [post.media_url] : []);
-              const types = post.media_types || (post.media_type ? [post.media_type] : urls.map((u: string) => {
-                if (/\.(mp4|webm|mov|avi)$/i.test(u) || u.includes('video')) return 'video';
-                if (/\.(mp3|wav|ogg|aac|flac|m4a)$/i.test(u) || u.includes('audio')) return 'audio';
-                return 'image';
-              }));
-              return { ...post, media_urls: urls, media_types: types, is_community_post: true };
-            });
-          fetchedPosts = [...fetchedPosts, ...formattedCommunityPosts]
-            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-            .slice(0, PAGE_SIZE);
-        }
       }
 
       if (isLoadMore) {
@@ -365,18 +307,20 @@ export default function HomePage() {
         <div className="flex items-center justify-between px-4 h-16">
           <button
             onClick={() => setMainMenuOpen(true)}
+            aria-label="Open menu"
             className="p-2 hover:bg-accent rounded-lg transition-colors"
           >
-            <Settings2 size={24} strokeWidth={1.5} className="text-zinc-500 dark:text-zinc-400" />
+            <Menu size={24} strokeWidth={1.5} className="text-zinc-500 dark:text-zinc-400" />
           </button>
           <div className="flex items-center gap-2">
             <Share2 size={24} strokeWidth={2} className="text-zinc-500 dark:text-zinc-400" />
           </div>
           <button
-            onClick={() => router.push('/messages')}
+            onClick={() => router.push('/settings')}
+            aria-label="Open settings"
             className="p-2 hover:bg-accent rounded-lg transition-colors"
           >
-            <MessageCircle size={24} strokeWidth={1.5} className="text-zinc-500 dark:text-zinc-400" />
+            <Settings size={24} strokeWidth={1.5} className="text-zinc-500 dark:text-zinc-400" />
           </button>
         </div>
       </header>

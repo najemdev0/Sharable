@@ -18,21 +18,17 @@ import {
   LogOut,
   Trash2,
   ChevronRight,
-  Users,
-  BookOpen
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
 import { PostCard } from '@/components/PostCard';
-import CommunityCard from '@/components/CommunityCard';
 import { Loader } from '@/components/ui/loader';
 import { PostSkeleton } from '@/components/PostSkeleton';
-import { CommunitySkeleton } from '@/components/CommunitySkeleton';
 import { cn } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { BottomNav } from '@/components/BottomNav';
 
-type SearchType = 'Posts' | 'Stories' | 'Users' | 'Communities' | 'Hashtags' | 'Settings' | null;
+type SearchType = 'Posts' | 'Users' | 'Hashtags' | 'Settings' | null;
 
 const SETTINGS_ITEMS = [
   { label: 'Alerts', description: 'Push alerts', icon: Bell, path: '/settings' },
@@ -52,12 +48,10 @@ function SearchContent() {
   const initialQuery = searchParams.get('q') || '';
   const [query, setQuery] = useState(initialQuery);
   const [searchType, setSearchType] = useState<SearchType>(null);
-  const [results, setResults] = useState<{ users: any[], posts: any[], stories: any[], hashtags: any[], communities: any[], settings: any[] }>({
+  const [results, setResults] = useState<{ users: any[], posts: any[], hashtags: any[], settings: any[] }>({
     users: [],
     posts: [],
-    stories: [],
     hashtags: [],
-    communities: [],
     settings: []
   });
   const [loading, setLoading] = useState(false);
@@ -75,27 +69,17 @@ function SearchContent() {
         setResults({
           posts: data.posts || [],
           users: data.users || [],
-          stories: [],
           hashtags: data.hashtags || [],
-          communities: data.communities || [],
           settings: [],
         });
       } else if (type === 'Posts') {
         const res = await fetch(`/api/search?random=true&type=posts`);
         const data = await res.json();
         setResults(prev => ({ ...prev, posts: data.posts || [] }));
-      } else if (type === 'Stories') {
-        const res = await fetch(`/api/search?random=true&type=stories`);
-        const data = await res.json();
-        setResults(prev => ({ ...prev, stories: data.stories || [] }));
       } else if (type === 'Users') {
         const res = await fetch(`/api/search?random=true&type=users`);
         const data = await res.json();
         setResults(prev => ({ ...prev, users: data.users || [] }));
-      } else if (type === 'Communities') {
-        const res = await fetch(`/api/search?random=true&type=communities`);
-        const data = await res.json();
-        setResults(prev => ({ ...prev, communities: data.communities || [] }));
       } else if (type === 'Hashtags') {
         const res = await fetch(`/api/search?random=true&type=posts`);
         const data = await res.json();
@@ -110,7 +94,7 @@ function SearchContent() {
 
   const performSearch = useCallback(async (q: string, type: SearchType) => {
     if (!q.trim() || q.length < 2) {
-      setResults({ users: [], posts: [], stories: [], hashtags: [], communities: [], settings: [] });
+      setResults({ users: [], posts: [], hashtags: [], settings: [] });
       return;
     }
 
@@ -131,16 +115,11 @@ function SearchContent() {
         setResults({
           posts: data.posts || [],
           users: data.users || [],
-          communities: data.communities || [],
           hashtags: data.posts || [],
-          stories: [],
           settings: [],
         });
       } else {
-        const apiType =
-          type === 'Users' ? 'users' :
-          type === 'Communities' ? 'communities' :
-          type === 'Stories' ? 'stories' : 'posts';
+        const apiType = type === 'Users' ? 'users' : 'posts';
         const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&type=${apiType}`);
         const data = await res.json();
 
@@ -148,10 +127,6 @@ function SearchContent() {
           setResults(prev => ({ ...prev, users: data.users || [] }));
         } else if (type === 'Posts') {
           setResults(prev => ({ ...prev, posts: data.posts || [] }));
-        } else if (type === 'Stories') {
-          setResults(prev => ({ ...prev, stories: data.stories || [] }));
-        } else if (type === 'Communities') {
-          setResults(prev => ({ ...prev, communities: data.communities || [] }));
         } else if (type === 'Hashtags') {
           const res2 = await fetch(`/api/search?q=${encodeURIComponent('#' + q.replace(/^#/, ''))}&type=posts`);
           const data2 = await res2.json();
@@ -188,9 +163,7 @@ function SearchContent() {
 
   const filterPills: { type: SearchType; icon: React.ElementType; label: string }[] = [
     { type: 'Posts', icon: FileText, label: 'Posts' },
-    { type: 'Stories', icon: BookOpen, label: 'Stories' },
     { type: 'Users', icon: CircleUser, label: 'Users' },
-    { type: 'Communities', icon: Users, label: 'Communities' },
     { type: 'Hashtags', icon: Hash, label: 'Hashtags' },
     { type: 'Settings', icon: SettingsIcon, label: 'Settings' },
   ];
@@ -288,9 +261,7 @@ function SearchContent() {
               exit={{ opacity: 0 }}
               className="space-y-4"
             >
-              {searchType === 'Communities' ? (
-                [...Array(6)].map((_, i) => <CommunitySkeleton key={i} />)
-              ) : searchType === 'Users' ? (
+              {searchType === 'Users' ? (
                 [...Array(8)].map((_, i) => (
                   <div key={i} className="flex items-center gap-4 p-3 animate-pulse">
                     <div className="w-14 h-14 rounded-full bg-muted" />
@@ -350,25 +321,6 @@ function SearchContent() {
                 <div className="py-20 text-center text-zinc-500">No users found</div>
               )}
 
-              {/* Communities */}
-              {(searchType === 'Communities' || searchType === null) && results.communities.length > 0 && (
-                <div className="space-y-3">
-                  {searchType === null && (
-                    <div className="flex items-center gap-2 text-sm font-bold text-zinc-500 uppercase tracking-wider px-1">
-                      <Users size={14} strokeWidth={2} /> Communities
-                    </div>
-                  )}
-                  <div className="grid grid-cols-1 gap-4">
-                    {results.communities.map((community) => (
-                      <CommunityCard key={community.id} community={community} />
-                    ))}
-                  </div>
-                </div>
-              )}
-              {searchType === 'Communities' && results.communities.length === 0 && (
-                <div className="py-20 text-center text-zinc-500">No communities found</div>
-              )}
-
               {/* Posts */}
               {(searchType === 'Posts' || searchType === null) && results.posts.length > 0 && (
                 <div>
@@ -386,58 +338,6 @@ function SearchContent() {
               )}
               {searchType === 'Posts' && results.posts.length === 0 && (
                 <div className="py-20 text-center text-zinc-500">No posts found</div>
-              )}
-
-              {/* Stories */}
-              {(searchType === 'Stories' || searchType === null) && results.stories.length > 0 && (
-                <div>
-                  {searchType === null && (
-                    <div className="flex items-center gap-2 text-sm font-bold text-zinc-500 uppercase tracking-wider px-1 mb-3">
-                      <BookOpen size={14} strokeWidth={2} /> Stories
-                    </div>
-                  )}
-                  <div className="grid grid-cols-2 gap-3">
-                    {results.stories.map((story: any) => {
-                      const photoUrl = story.photo_url
-                        ? (story.photo_url.startsWith('/api/') ? story.photo_url : `/api/media/stories/${story.photo_url}`)
-                        : null;
-                      const avatarUrl = story.user?.avatar_url
-                        ? `/api/media/avatars/${story.user.avatar_url}`
-                        : `https://api.dicebear.com/7.x/avataaars/svg?seed=${story.user?.full_name || 'User'}`;
-                      return (
-                        <button
-                          key={story.id}
-                          onClick={() => router.push(`/create/story/view?id=${story.id}`)}
-                          className="relative rounded-2xl overflow-hidden bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 aspect-[9/16] text-left hover:opacity-90 transition-opacity"
-                        >
-                          {photoUrl ? (
-                            <img src={photoUrl} alt={story.caption || 'Story'} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-200 to-zinc-300 dark:from-zinc-800 dark:to-zinc-700">
-                              <BookOpen size={32} className="text-zinc-400" />
-                            </div>
-                          )}
-                          {/* Gradient overlay */}
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
-                          {/* Top: avatar + name */}
-                          <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                            <img src={avatarUrl} alt={story.user?.full_name} className="w-7 h-7 rounded-full object-cover border-2 border-white" />
-                            <span className="text-white text-xs font-semibold truncate max-w-[80px] drop-shadow">{story.user?.username || story.user?.full_name}</span>
-                          </div>
-                          {/* Bottom: caption */}
-                          {story.caption && (
-                            <div className="absolute bottom-2 left-2 right-2">
-                              <p className="text-white text-xs line-clamp-2 drop-shadow">{story.caption}</p>
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              {searchType === 'Stories' && results.stories.length === 0 && !loading && (
-                <div className="py-20 text-center text-zinc-500">No stories found</div>
               )}
 
               {/* Hashtags */}
@@ -489,9 +389,7 @@ function SearchContent() {
               {query.length >= 2 &&
                results.users.length === 0 &&
                results.posts.length === 0 &&
-               results.stories.length === 0 &&
                results.hashtags.length === 0 &&
-               results.communities.length === 0 &&
                results.settings.length === 0 && (
                 <div className="py-20 text-center">
                   <div className="w-16 h-16 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4">

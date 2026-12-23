@@ -21,7 +21,6 @@ import {
   Sparkles,
   UserCircle,
   ShieldCheck,
-  Users,
   X,
   Briefcase,
   CheckCircle2,
@@ -248,15 +247,6 @@ export default function SettingsPage() {
               action: () => setAlertsEnabled(true),
               actionLabel: 'Enable',
               color: 'orange',
-            }] : []),
-            ...(!dismissedRecs.has('community') ? [{
-              id: 'community',
-              icon: Users,
-              title: 'Join a community',
-              description: 'Connect with people who share your interests.',
-              action: () => router.push('/communities'),
-              actionLabel: 'Browse',
-              color: 'green',
             }] : []),
             ...(!dismissedRecs.has('security') ? [{
               id: 'security',

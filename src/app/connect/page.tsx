@@ -8,7 +8,6 @@ import { supabase } from '@/lib/supabase';
 import { Search, X, UserCircle } from 'lucide-react';
 import { Loader } from '@/components/ui/loader';
 import { Skeleton } from '@/components/ui/skeleton';
-import { toast } from 'sonner';
 
 interface UserCard {
   id: string;
@@ -174,27 +173,6 @@ export default function ConnectPage() {
     }
   };
 
-  const handleMessage = async (userId: string) => {
-    if (!currentUserId) {
-      toast.error('Please login to message');
-      return;
-    }
-    try {
-      const res = await fetch('/api/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user1_id: currentUserId, user2_id: userId }),
-      });
-      if (res.ok) {
-        router.push('/messages');
-      } else {
-        toast.error('Failed to start conversation');
-      }
-    } catch {
-      toast.error('Something went wrong');
-    }
-  };
-
   const displayUsers = query.length >= 2 ? users : suggestedUsers;
   const isSearching = query.length >= 2;
 
@@ -337,14 +315,8 @@ export default function ConnectPage() {
                       </p>
                     )}
 
-                    {/* Message + Follow buttons */}
+                    {/* Follow button */}
                     <div className="flex gap-2 mt-4">
-                      <button
-                        onClick={() => handleMessage(user.id)}
-                        className="flex-1 py-2 font-bold text-sm rounded-full bg-zinc-100 dark:bg-zinc-900 text-foreground border border-black/10 dark:border-white/10 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
-                      >
-                        Message
-                      </button>
                       <button
                         onClick={() => handleFollow(user.id)}
                         disabled={loadingFollow === user.id}

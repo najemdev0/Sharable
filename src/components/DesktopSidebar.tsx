@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { Home, Search, PlusSquare, Bell, UserCircle } from 'lucide-react';
 import { CreateBottomSheet } from './CreateBottomSheet';
 
-export function DesktopSidebar({ contentWidth = 70 }: { contentWidth?: number }) {
+export function DesktopSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [unreadCount, setUnreadCount] = useState(0);
@@ -89,10 +89,7 @@ export function DesktopSidebar({ contentWidth = 70 }: { contentWidth?: number })
     <>
       <CreateBottomSheet isOpen={showCreateSheet} onClose={() => setShowCreateSheet(false)} />
 
-      <header
-        className="hidden md:flex fixed left-0 top-0 z-40 h-20 items-center gap-3 border-b border-border bg-background/95 px-6 backdrop-blur"
-        style={{ width: `${contentWidth}%` }}
-      >
+      <header className="hidden md:flex fixed left-0 right-0 top-0 z-40 h-20 items-center gap-3 border-b border-border bg-background/95 px-6 backdrop-blur">
         <Link href="/home" aria-label="Home" className={navLinkClass('/home')}>
           <Home size={21} strokeWidth={1.8} fill={pathname === '/home' ? 'currentColor' : 'none'} />
         </Link>

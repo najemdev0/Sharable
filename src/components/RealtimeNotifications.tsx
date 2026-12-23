@@ -18,8 +18,6 @@ function getNotifLabel(type: string, fromName: string): { title: string; body: s
       return { title: 'Sharable', body: `${fromName} reposted your post` };
     case 'mention':
       return { title: 'Sharable', body: `${fromName} mentioned you` };
-    case 'message':
-      return { title: 'New message', body: `${fromName} sent you a message` };
     default:
       return { title: 'Sharable', body: `${fromName} interacted with you` };
   }
@@ -149,72 +147,8 @@ export default function RealtimeNotifications() {
         })
         .subscribe();
 
-      // ── Realtime: messages table ─────────────────────────────────────
-      const messagesChannel = supabase
-        .channel(`global-messages:${user_id}`)
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-        }, async (payload) => {
-          const msg = payload.new as any;
-
-          // Check if this conversation belongs to me
-          const { data: conv } = await supabase
-            .from('conversations')
-            .select('id, user1_id, user2_id')
-            .eq('id', msg.conversation_id)
-            .single();
-
-          if (!conv || (conv.user1_id !== user_id && conv.user2_id !== user_id)) return;
-          if (msg.sender_id === user_id) return; // my own message
-
-          // Fetch sender name
-          let fromName = 'Someone';
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('full_name, username')
-            .eq('id', msg.sender_id)
-            .maybeSingle();
-          if (profile?.full_name) fromName = profile.full_name;
-
-          // Insert a notification row for the message (best-effort, no await)
-          Promise.resolve(supabase.from('notifications').insert({
-            user_id,
-            from_user_id: msg.sender_id,
-            type: 'message',
-            post_id: null,
-          })).catch(() => {});
-
-          // Send push notification
-          fetch('/api/push-notify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({
-              user_id,
-              title: 'New message',
-              body: `${fromName}: ${(msg.content || '').slice(0, 80)}`,
-              url: '/messages',
-            }),
-          }).catch(() => {});
-
-          // In-app toast
-          if (pathname !== '/messages') {
-            toast(`${fromName} sent you a message`, {
-              description: (msg.content || '').slice(0, 80),
-              action: {
-                label: 'Reply',
-                onClick: () => router.push('/messages'),
-              },
-            });
-          }
-        })
-        .subscribe();
-
       cleanup = () => {
         supabase.removeChannel(notificationsChannel);
-        supabase.removeChannel(messagesChannel);
       };
     };
 

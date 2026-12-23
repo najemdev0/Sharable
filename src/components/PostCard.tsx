@@ -230,8 +230,6 @@ export function PostCard({
   onDelete,
   avatarSize = 40,
   isNested = false,
-  community,
-  is_community_post,
   isFollower = false,
   currentUserId: propCurrentUserId,
   currentUserProfile: propCurrentUserProfile,
@@ -914,16 +912,6 @@ export function PostCard({
                 </div>
               </div>
             )}
-          </div>
-        )}
-
-        {community && (
-          <div className="mb-3">
-            <div className="flex items-center gap-1.5 text-zinc-500 text-[13px] flex-wrap">
-              <Link href={`/community/${community.id}`} className="text-blue-500 hover:underline font-medium">
-                {community.name}
-              </Link>
-            </div>
           </div>
         )}
 

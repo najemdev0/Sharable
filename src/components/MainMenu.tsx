@@ -2,7 +2,7 @@
 
 import { useRouter, usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Settings, Settings2, LogOut, Plus, Home, Bell, UserCircle, PlusSquare, Moon, Sun, BookOpen, UserPlus, MessageCircle } from 'lucide-react';
+import { Search, Settings, Settings2, LogOut, Plus, Home, Bell, UserCircle, PlusSquare, Moon, Sun, UserPlus } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
@@ -206,34 +206,6 @@ export function MainMenu({ open, onClose, avatarSrc, feedMode, onFeedModeChange 
                 <div>
                   <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Connect</p>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Find people to follow</p>
-                </div>
-              </button>
-
-              {/* Stories */}
-              <button
-                onClick={() => { onClose(); router.push('/stories'); }}
-                className="mx-4 mb-2 w-[calc(100%-2rem)] px-4 py-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all text-left"
-              >
-                <div className="w-9 h-9 rounded-xl bg-pink-100 dark:bg-pink-900/30 flex items-center justify-center shrink-0">
-                  <BookOpen size={18} className="text-pink-600 dark:text-pink-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Stories</p>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Browse &amp; share stories</p>
-                </div>
-              </button>
-
-              {/* Messages */}
-              <button
-                onClick={() => { onClose(); router.push('/messages'); }}
-                className="mx-4 mb-2 w-[calc(100%-2rem)] px-4 py-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all text-left"
-              >
-                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
-                  <MessageCircle size={18} className="text-blue-600 dark:text-blue-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Messages</p>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Your conversations</p>
                 </div>
               </button>
 

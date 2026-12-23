@@ -49,6 +49,7 @@ export default function AlertsPage() {
         from_user:profiles!notifications_from_user_id_fkey(full_name, avatar_url, username)
       `)
       .eq('user_id', user.id)
+      .neq('type', 'message')
       .order('created_at', { ascending: false });
 
     if (!error && data) {
@@ -190,8 +191,6 @@ export default function AlertsPage() {
   const handleRowClick = (alert: Alert) => {
     if (alert.type === 'follow') {
       router.push(`/${alert.from_user.username}`);
-    } else if (alert.type === 'message') {
-      router.push('/messages');
     } else if (alert.post_id) {
       router.push(`/post/${alert.post_id}`);
     }
