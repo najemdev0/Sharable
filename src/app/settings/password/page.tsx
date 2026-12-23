@@ -55,20 +55,30 @@ export default function ChangePasswordPage() {
   const handleChangePassword = async () => {
     setLoading(true);
     setShowConfirmDialog(false);
-    
-    const { error } = await supabase.auth.updateUser({
-      password: newPassword
-    });
+    setError('');
 
-    if (error) {
-      setError(error.message);
-    } else {
-      setSuccess(true);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
+    try {
+      const response = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || 'Failed to change password');
+      } else {
+        setSuccess(true);
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      }
+    } catch {
+      setError('Failed to change password. Please try again.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (

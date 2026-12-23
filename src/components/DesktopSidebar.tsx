@@ -49,25 +49,20 @@ export function DesktopSidebar({ contentWidth = 70 }: { contentWidth?: number })
     if (!userId) return;
 
     const fetchUnreadCount = async () => {
-      const { count } = await supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', userId)
-        .eq('read', false);
-
-      setUnreadCount(count ?? 0);
+      try {
+        const response = await fetch('/api/notifications?count=unread', { credentials: 'include', cache: 'no-store' });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (typeof data.count === 'number') setUnreadCount(data.count);
+      } catch {
+        // keep the previous count if the request fails
+      }
     };
 
     fetchUnreadCount();
-    const channel = supabase
-      .channel('desktop-unread-alerts')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, fetchUnreadCount)
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [userId]);
+    const interval = setInterval(fetchUnreadCount, 30000);
+    return () => clearInterval(interval);
+  }, [userId, pathname]);
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

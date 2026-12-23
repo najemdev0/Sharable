@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import {
   CircleUser,
-  Calendar,
   Camera,
   CheckCircle2,
   ArrowRight,
@@ -100,9 +99,6 @@ export function RegisterForm({ onSuccess, onSwitchToLogin }: RegisterFormProps) 
           username: formData.username,
           password: formData.password,
           fullName: formData.fullName,
-          // Personal fields
-          dob: formData.dob || null,
-          gender: formData.gender || null,
           bio: formData.bio || null,
           avatarUrl: '',
         })
@@ -115,14 +111,22 @@ export function RegisterForm({ onSuccess, onSwitchToLogin }: RegisterFormProps) 
       }
 
       if (formData.avatar && data.userId) {
-        const fileExt = formData.avatar.name.split('.').pop();
-        const fileName = `${data.userId}-${Math.random()}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage
-          .from('avatars')
-          .upload(fileName, formData.avatar);
-
-        if (!uploadError) {
-          await supabase.from('profiles').update({ avatar_url: fileName }).eq('id', data.userId);
+        try {
+          const fd = new FormData();
+          fd.append('file', formData.avatar);
+          fd.append('bucket', 'avatars');
+          const uploadRes = await fetch('/api/upload', { method: 'POST', body: fd });
+          if (uploadRes.ok) {
+            const { path } = await uploadRes.json();
+            await fetch('/api/profile', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ avatar_url: path }),
+            });
+          }
+        } catch {
+          // Avatar upload is optional — the account is already created.
         }
       }
 
@@ -140,7 +144,7 @@ export function RegisterForm({ onSuccess, onSwitchToLogin }: RegisterFormProps) 
     }
   };
 
-  const canProceedStep1 = formData.fullName && formData.username.length >= 3 && formData.dob && formData.gender && usernameStatus === 'available';
+  const canProceedStep1 = formData.fullName.trim().length > 0 && formData.username.length >= 3 && usernameStatus === 'available';
 
   const stepLabel = `Step ${step} of ${totalSteps}`;
 
@@ -221,41 +225,6 @@ export function RegisterForm({ onSuccess, onSwitchToLogin }: RegisterFormProps) 
                     {usernameStatus === 'taken' ? 'Username is already taken' : 'Username is available'}
                   </p>
                 )}
-              </div>
-
-              {/* Date of Birth */}
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-[0.1em] ml-1">Date of Birth</label>
-                <div className="relative">
-                  <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500 pointer-events-none" />
-                  <input
-                    type="date"
-                    className="w-full h-[56px] bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl pl-12 pr-4 focus:border-foreground/20 focus:ring-0 transition-all text-foreground [color-scheme:light] dark:[color-scheme:dark]"
-                    value={formData.dob}
-                    onChange={(e) => setFormData({ ...formData, dob: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              {/* Gender */}
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-[0.1em] ml-1">Gender</label>
-                <div className="grid grid-cols-2 gap-3">
-                  {['Male', 'Female'].map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, gender: g })}
-                      className={`h-[56px] rounded-2xl border font-bold transition-all ${
-                        formData.gender === g
-                          ? 'bg-foreground text-background border-foreground'
-                          : 'bg-neutral-100 dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700'
-                      }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               <div className="w-full grid grid-cols-2 gap-4 mt-2">
