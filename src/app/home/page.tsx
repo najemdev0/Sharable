@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { useScrollRestoration } from '@/hooks/useScrollRestoration';
 import { useCache } from '@/providers/CacheProvider';
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 
 type UserPostStatus = {
   liked: Set<string>;
@@ -258,7 +259,7 @@ export default function HomePage() {
   }, [hasMore, loading, loadingMore, handleLoadMore]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background md:h-[calc(100dvh-5rem)] md:min-h-0 md:overflow-hidden">
       <header className="fixed top-0 left-0 right-0 z-40 bg-background border-b border-black/5 dark:border-white/5 md:hidden">
         <div className="flex items-center justify-between px-4 h-16">
           <button
@@ -300,9 +301,14 @@ export default function HomePage() {
         />
       )}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 pt-16 md:pt-0">
-        <div className="grid w-full grid-cols-1 md:grid-cols-[minmax(0,6fr)_minmax(0,4fr)] md:gap-6 md:px-6 lg:px-8">
-          <section className="min-w-0">
+      <main className="w-full flex-1 pt-16 md:h-full md:min-h-0 md:overflow-hidden md:pt-0">
+        <ResizablePanelGroup
+          direction="horizontal"
+          autoSaveId="home-profile-split-v1"
+          className="h-auto w-full md:h-full md:min-h-0 md:overflow-hidden"
+        >
+          <ResizablePanel defaultSize={60} minSize={30} maxSize={80} className="min-w-0 md:min-h-0">
+            <section className="min-w-0 md:h-full md:overflow-y-auto md:overscroll-y-contain md:px-6 lg:px-8">
         {/* Post create shortcut */}
         <div className="h-16 flex items-center gap-3 px-4 bg-background border-b border-black/5 dark:border-white/5">
           {resolveAvatarSrc(currentUserProfile?.avatar_url) ? (
@@ -381,20 +387,25 @@ export default function HomePage() {
             You're all caught up!
           </div>
         )}
-          </section>
+            </section>
+          </ResizablePanel>
 
-          <aside className="hidden min-w-0 md:block">
-            <div className="sticky top-24 mt-6 h-[calc(100vh-7rem)] overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
-              <iframe
-                src="/profile?embedded=home-profile"
-                title="Your profile page"
-                loading="lazy"
-                allow="camera; clipboard-read; clipboard-write"
-                className="h-full w-full border-0 bg-background"
-              />
-            </div>
-          </aside>
-        </div>
+          <ResizableHandle
+            withHandle
+            aria-label="Resize home feed and profile panes"
+            className="hidden w-px shrink-0 cursor-col-resize bg-border transition-colors hover:bg-foreground/60 md:flex"
+          />
+
+          <ResizablePanel defaultSize={40} minSize={20} maxSize={70} className="hidden min-w-0 overflow-hidden md:flex">
+            <iframe
+              src="/profile?embedded=home-profile"
+              title="Your profile page"
+              loading="lazy"
+              allow="camera; clipboard-read; clipboard-write"
+              className="h-full min-h-0 w-full border-0 bg-background"
+            />
+          </ResizablePanel>
+        </ResizablePanelGroup>
       </main>
 
       <BottomNav />
