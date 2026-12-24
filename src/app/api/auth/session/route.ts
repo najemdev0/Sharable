@@ -39,8 +39,8 @@ export async function GET(req: NextRequest) {
         profile
       }
     });
-    // Cache session response for 60s — avoids DB hit on every page render
-    response.headers.set('Cache-Control', 'private, max-age=60, stale-while-revalidate=30');
+    // Never cache auth state in the browser: stale responses cause redirect loops after logout or account deletion.
+    response.headers.set('Cache-Control', 'private, no-store');
     return response;
   } catch (error: any) {
     return NextResponse.json({ user: null, error: error.message }, { status: 500 });

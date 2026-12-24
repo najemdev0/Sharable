@@ -27,6 +27,10 @@ export interface Database {
           created_at: string
           updated_at: string
           post_display_mode?: string | null
+          notify_likes?: boolean
+          notify_comments?: boolean
+          notify_reposts?: boolean
+          notify_followers?: boolean
         }
         Insert: {
           id?: string

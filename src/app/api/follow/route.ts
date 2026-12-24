@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSupabaseAdmin, getSupabasePublic } from '@/lib/supabase/server-client';
+import { getSupabaseAdmin } from '@/lib/supabase/server-client';
 import { verifyToken } from '@/lib/auth-utils';
+import { notifyUser } from '@/lib/feed/server/repost-service';
 
 
 async function getAuthUserId(req: NextRequest): Promise<string | null> {
@@ -43,6 +44,12 @@ export async function POST(req: NextRequest) {
       }
       throw error;
     }
+
+    await notifyUser(supabaseAdmin, {
+      userId: following_id,
+      actorId: follower_id,
+      type: 'follow',
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (error: any) {

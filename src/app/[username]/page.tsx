@@ -1,13 +1,13 @@
 'use client';
 import { useNavBack } from '@/components/NavigationHistoryProvider';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { PostCard } from '@/components/PostCard';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { BottomNav } from '@/components/BottomNav';
-import { Calendar, User, ArrowLeft, UserCircle, AtSign, Cake, Mars, Venus, Heart, CircleUser, Briefcase } from 'lucide-react';
+import { Calendar, User, ArrowLeft, UserCircle, AtSign, Cake, Mars, Venus, Heart, CircleUser, Briefcase, Lock } from 'lucide-react';
 import { Loader } from '@/components/ui/loader';
 import { ProfileSkeleton } from '@/components/ProfileSkeleton';
 import { useScrollDirection } from '@/hooks/use-scroll-direction';
@@ -57,59 +57,54 @@ export default function UserProfilePage() {
   const [followLoading, setFollowLoading] = useState(false);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
+  const [canViewPosts, setCanViewPosts] = useState(true);
+
+  const loadProfile = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) setCurrentUserId(user.id);
+
+      const res = await fetch(`/api/profile/${encodeURIComponent(sharableId)}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+
+      if (!res.ok) {
+        setProfile(null);
+        return;
+      }
+
+      const data = await res.json();
+      const profileData = data.profile;
+
+      if (!profileData) return;
+
+      if (user?.id === profileData.id) {
+        router.replace('/profile');
+        return;
+      }
+
+      setProfile(profileData);
+      setPosts(data.posts || []);
+      setCanViewPosts(data.canViewPosts !== false);
+      setIsFollowing(Boolean(data.isFollowing));
+
+      const countsRes = await fetch(`/api/follow?user_id=${profileData.id}`);
+      const countsData = await countsRes.json();
+      setFollowersCount(countsData.followers_count || 0);
+      setFollowingCount(countsData.following_count || 0);
+    } catch (error) {
+      console.error('[public-profile] load failed:', error);
+      setProfile(null);
+    } finally {
+      if (showLoading) setLoading(false);
+    }
+  }, [sharableId, router]);
 
   useEffect(() => {
-    async function fetchProfile() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        setCurrentUserId(user.id);
-      }
-
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('id, full_name, username, avatar_url, bio, location, website, is_public, created_at, last_seen, status')
-        .eq('username', sharableId)
-        .maybeSingle();
-
-      if (profileError) {
-        console.error('[public-profile] profile lookup failed:', profileError);
-      }
-
-      if (profileData) {
-        setProfile(profileData);
-
-        if (user?.id === profileData.id) {
-          router.replace('/profile');
-          return;
-        }
-
-        const { data: postsData } = await supabase
-          .from('posts')
-          .select('*, user:profiles!posts_author_id_fkey(id, full_name, avatar_url, username, post_display_mode)')
-          .eq('user_id', profileData.id)
-          .order('created_at', { ascending: false });
-
-        if (postsData) {
-          setPosts(postsData);
-        }
-
-        const countsRes = await fetch(`/api/follow?user_id=${profileData.id}`);
-        const countsData = await countsRes.json();
-        setFollowersCount(countsData.followers_count || 0);
-        setFollowingCount(countsData.following_count || 0);
-
-        if (user) {
-          const checkRes = await fetch(`/api/follow/check?follower_id=${user.id}&following_id=${profileData.id}`);
-          const checkData = await checkRes.json();
-          setIsFollowing(checkData.isFollowing || false);
-        }
-      }
-
-      setLoading(false);
-    }
-
-    fetchProfile();
-  }, [username, router]);
+    loadProfile();
+  }, [loadProfile]);
 
   const handleFollow = async () => {
     if (!currentUserId || !profile) {
@@ -133,6 +128,7 @@ export default function UserProfilePage() {
           setIsFollowing(false);
           setFollowersCount((prev) => Math.max(0, prev - 1));
           toast.success(`Unfollowed @${profile.username}`);
+          await loadProfile(false);
         }
       } else {
         const res = await fetch('/api/follow', {
@@ -148,6 +144,7 @@ export default function UserProfilePage() {
           setIsFollowing(true);
           setFollowersCount((prev) => prev + 1);
           toast.success(`Following @${profile.username}`);
+          await loadProfile(false);
         }
       }
     } catch {
@@ -340,7 +337,17 @@ export default function UserProfilePage() {
 
       <div className="mt-4">
         {activeTab === 'posts' ? (
-          posts.length > 0 ? (
+          !canViewPosts ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center px-4">
+              <div className="w-16 h-16 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mb-4">
+                <Lock className="w-7 h-7 text-zinc-500" />
+              </div>
+              <h3 className="text-xl font-bold mb-2">This account is private</h3>
+              <p className="text-zinc-500 max-w-[260px]">
+                Follow @{profile?.username} to see their posts.
+              </p>
+            </div>
+          ) : posts.length > 0 ? (
             <div className="flex flex-col">
               {posts.map((post) => (
                 <PostCard key={post.id} {...post} avatarSize={40} />
