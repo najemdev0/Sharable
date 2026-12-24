@@ -301,7 +301,7 @@ export default function HomePage() {
       )}
 
       <main className="mx-auto w-full max-w-7xl flex-1 pt-16 md:pt-0">
-        <div className="grid w-full grid-cols-1 md:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] md:gap-6 md:px-6 lg:px-8">
+        <div className="grid w-full grid-cols-1 md:grid-cols-[minmax(0,6fr)_minmax(0,4fr)] md:gap-6 md:px-6 lg:px-8">
           <section className="min-w-0">
         {/* Post create shortcut */}
         <div className="h-16 flex items-center gap-3 px-4 bg-background border-b border-black/5 dark:border-white/5">
