@@ -2,11 +2,22 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Bell, Info, Loader2, LockKeyhole, LogOut, SlidersHorizontal, UserRound, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bell,
+  ChevronRight,
+  Info,
+  Loader2,
+  LockKeyhole,
+  LogOut,
+  SlidersHorizontal,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { resolveAvatarSrc } from '@/lib/avatar';
 import { useNavBack } from '@/components/NavigationHistoryProvider';
-import { BottomNav } from '@/components/BottomNav';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +33,7 @@ import { PrivacySection } from './PrivacySection';
 import { NotificationsSection, type NotificationKey } from './NotificationsSection';
 import { PreferencesSection } from './PreferencesSection';
 import { AboutSection } from './AboutSection';
+import { SettingsCard } from './ui';
 
 export interface SettingsData {
   fullName: string;
@@ -38,12 +50,39 @@ interface SettingsClientProps {
   appVersion: string;
 }
 
-const NAV_ITEMS: Array<{ id: string; label: string; icon: LucideIcon }> = [
-  { id: 'account', label: 'Account', icon: UserRound },
-  { id: 'privacy', label: 'Privacy & security', icon: LockKeyhole },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal },
-  { id: 'about', label: 'About Sharable', icon: Info },
+type SectionId = 'account' | 'privacy' | 'notifications' | 'preferences' | 'about';
+
+const SECTIONS: Array<{ id: SectionId; label: string; description: string; icon: LucideIcon }> = [
+  {
+    id: 'account',
+    label: 'Account',
+    description: 'Profile details, password, and account deletion',
+    icon: UserRound,
+  },
+  {
+    id: 'privacy',
+    label: 'Privacy & security',
+    description: 'Private account, blocked users, and password',
+    icon: LockKeyhole,
+  },
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    description: 'Choose which activity sends you a notification',
+    icon: Bell,
+  },
+  {
+    id: 'preferences',
+    label: 'Preferences',
+    description: 'Theme and how your name appears on posts',
+    icon: SlidersHorizontal,
+  },
+  {
+    id: 'about',
+    label: 'About Sharable',
+    description: 'Policies, guidelines, and app version',
+    icon: Info,
+  },
 ];
 
 const NOTIFICATION_LABELS: Record<NotificationKey, string> = {
@@ -53,34 +92,39 @@ const NOTIFICATION_LABELS: Record<NotificationKey, string> = {
   followers: 'New follower notifications',
 };
 
+function isSectionId(value: string): value is SectionId {
+  return SECTIONS.some((section) => section.id === value);
+}
+
 export default function SettingsClient({ initialSettings, avatarUrl, appVersion }: SettingsClientProps) {
   const router = useRouter();
   const { goBack } = useNavBack();
   const [settings, setSettings] = useState<SettingsData>(initialSettings);
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [activeSection, setActiveSection] = useState('account');
+  const [activeSection, setActiveSection] = useState<SectionId | null>(null);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
-    const sections = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter(
-      (element): element is HTMLElement => Boolean(element)
-    );
-    if (sections.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]?.target.id) setActiveSection(visible[0].target.id);
-      },
-      { rootMargin: '-140px 0px -65% 0px', threshold: 0 }
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+    const hash = window.location.hash.replace('#', '');
+    if (isSectionId(hash)) setActiveSection(hash);
   }, []);
+
+  const openSection = useCallback((id: SectionId) => {
+    setActiveSection(id);
+    window.history.replaceState(null, '', `${window.location.pathname}#${id}`);
+  }, []);
+
+  const closeSection = useCallback(() => {
+    setActiveSection(null);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+
+  const handleBack = useCallback(() => {
+    if (activeSection) closeSection();
+    else goBack();
+  }, [activeSection, closeSection, goBack]);
 
   const saveSettings = useCallback(
     async (
@@ -153,126 +197,124 @@ export default function SettingsClient({ initialSettings, avatarUrl, appVersion 
     }
   };
 
+  const activeSectionMeta = activeSection
+    ? SECTIONS.find((section) => section.id === activeSection) ?? null
+    : null;
+  const avatarSrc = avatarFailed ? null : resolveAvatarSrc(avatarUrl);
+
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-border bg-background/90 backdrop-blur md:top-20">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 md:px-8">
+      <header className="fixed inset-x-0 top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-2xl items-center gap-2 px-4 md:px-6">
           <button
             type="button"
-            onClick={() => goBack()}
-            aria-label="Go back"
+            onClick={handleBack}
+            aria-label={activeSection ? 'Back to settings' : 'Go back'}
             className="-ml-2 flex size-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft size={22} strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <h1 className="min-w-0 flex-1 truncate text-lg font-bold tracking-tight">Settings</h1>
-          <button
-            type="button"
-            onClick={() => setShowLogoutDialog(true)}
-            className="hidden h-9 items-center gap-2 rounded-full border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex"
-          >
-            <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
-            Log out
-          </button>
+          <h1 className="min-w-0 flex-1 truncate text-lg font-bold tracking-tight">
+            {activeSectionMeta ? activeSectionMeta.label : 'Settings'}
+          </h1>
         </div>
       </header>
 
-      <nav
-        aria-label="Settings sections"
-        className="fixed inset-x-0 top-16 z-30 border-b border-border bg-background/90 backdrop-blur md:hidden"
-      >
-        <div className="flex gap-2 overflow-x-auto px-4 py-2.5">
-          {NAV_ITEMS.map((item) => {
-            const active = activeSection === item.id;
-            return (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                aria-current={active ? 'location' : undefined}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  active
-                    ? 'bg-foreground text-background'
-                    : 'bg-muted text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {item.label}
-              </a>
-            );
-          })}
-        </div>
-      </nav>
-
-      <div className="mx-auto w-full max-w-6xl px-4 pb-40 pt-32 md:px-8 md:pb-16 md:pt-24">
-        <div className="md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
-          <aside className="hidden md:block" aria-hidden="true" />
-          <div
-            className="fixed top-40 hidden w-[220px] space-y-6 md:block"
-            style={{ left: 'max(2rem, calc((100vw - 72rem) / 2 + 2rem))' }}
-          >
-            <div className="space-y-6">
-              <nav aria-label="Settings sections" className="space-y-1">
-                {NAV_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeSection === item.id;
-                  return (
-                    <a
-                      key={item.id}
-                      href={`#${item.id}`}
-                      aria-current={active ? 'location' : undefined}
-                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        active
-                          ? 'bg-muted text-foreground'
-                          : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                      }`}
-                    >
-                      <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
-                      {item.label}
-                    </a>
-                  );
-                })}
-              </nav>
-              <p className="px-3 text-xs leading-relaxed text-muted-foreground">
-                Signed in as <span className="font-medium text-foreground">@{settings.username}</span>
-              </p>
+      <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-24 md:px-6">
+        {activeSection === null ? (
+          <div className="space-y-5">
+            <div className="flex items-center gap-4 rounded-2xl border border-border bg-card px-4 py-4">
+              {avatarSrc ? (
+                <img
+                  src={avatarSrc}
+                  alt=""
+                  className="size-12 shrink-0 rounded-full bg-muted object-cover"
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <UserRound size={22} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-semibold">
+                  {settings.fullName.trim() || settings.username}
+                </p>
+                <p className="truncate text-sm text-muted-foreground">@{settings.username}</p>
+              </div>
             </div>
+
+            <SettingsCard className="divide-y divide-border">
+              {SECTIONS.map((section) => {
+                const Icon = section.icon;
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => openSection(section.id)}
+                    className="group flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                      <Icon size={19} strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">{section.label}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                        {section.description}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      size={18}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                      className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                    />
+                  </button>
+                );
+              })}
+            </SettingsCard>
+
+            <button
+              type="button"
+              onClick={() => setShowLogoutDialog(true)}
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <LogOut size={17} strokeWidth={1.75} aria-hidden="true" />
+              Log out
+            </button>
+
+            <p className="text-center text-xs text-muted-foreground">Sharable v{appVersion}</p>
           </div>
-
-          <main className="min-w-0 space-y-10">
-            <AccountSection
-              fullName={settings.fullName}
-              username={settings.username}
-              avatarUrl={avatarUrl}
-              saving={savingKey === 'profile'}
-              onSaveProfile={handleSaveProfile}
-            />
-            <PrivacySection
-              isPublic={settings.isPublic}
-              savingPrivate={savingKey === 'privacy'}
-              onPrivateChange={handlePrivateChange}
-            />
-            <NotificationsSection
-              notifications={settings.notifications}
-              savingKey={savingKey}
-              onToggle={handleNotificationToggle}
-            />
-            <PreferencesSection />
-            <AboutSection appVersion={appVersion} />
-          </main>
-        </div>
-      </div>
-
-      <div className="fixed inset-x-0 bottom-16 z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
-        <button
-          type="button"
-          onClick={() => setShowLogoutDialog(true)}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <LogOut size={17} strokeWidth={1.75} aria-hidden="true" />
-          Log out
-        </button>
-      </div>
-
-      <BottomNav />
+        ) : (
+          <div>
+            {activeSection === 'account' && (
+              <AccountSection
+                fullName={settings.fullName}
+                username={settings.username}
+                avatarUrl={avatarUrl}
+                saving={savingKey === 'profile'}
+                onSaveProfile={handleSaveProfile}
+              />
+            )}
+            {activeSection === 'privacy' && (
+              <PrivacySection
+                isPublic={settings.isPublic}
+                savingPrivate={savingKey === 'privacy'}
+                onPrivateChange={handlePrivateChange}
+              />
+            )}
+            {activeSection === 'notifications' && (
+              <NotificationsSection
+                notifications={settings.notifications}
+                savingKey={savingKey}
+                onToggle={handleNotificationToggle}
+              />
+            )}
+            {activeSection === 'preferences' && <PreferencesSection />}
+            {activeSection === 'about' && <AboutSection appVersion={appVersion} />}
+          </div>
+        )}
+      </main>
 
       <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
         <AlertDialogContent className="rounded-2xl border border-border bg-card">

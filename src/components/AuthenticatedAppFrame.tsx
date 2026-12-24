@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { DesktopSidebar } from './DesktopSidebar';
+import { isNavHidden } from '@/lib/nav-visibility';
 
 export function AuthenticatedAppFrame({ children }: { children: React.ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [checked, setChecked] = useState(false);
   const pathname = usePathname();
+  const navHidden = isNavHidden(pathname);
 
   useEffect(() => {
     let active = true;
@@ -34,8 +36,8 @@ export function AuthenticatedAppFrame({ children }: { children: React.ReactNode 
 
   return (
     <>
-      <DesktopSidebar />
-      <div className="w-full md:pt-20">{children}</div>
+      {!navHidden && <DesktopSidebar />}
+      <div className={navHidden ? 'w-full' : 'w-full md:pt-20'}>{children}</div>
     </>
   );
 }

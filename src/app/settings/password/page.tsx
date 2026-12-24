@@ -114,7 +114,7 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur md:top-20">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-xl items-center gap-3 px-4 md:px-8">
           <button
             type="button"

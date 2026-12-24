@@ -3,6 +3,7 @@ import { useNavBack } from '@/components/NavigationHistoryProvider';
 
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { resolveAvatarSrc } from '@/lib/avatar';
 import { ArrowLeft, Camera, CircleUser } from 'lucide-react';
 import { Loader } from '@/components/ui/loader';
 import { ProfileSkeleton } from '@/components/ProfileSkeleton';
@@ -102,9 +103,9 @@ export default function EditProfilePage() {
     ? `/api/media/covers/${profile.cover_url}`
     : null);
 
-  const avatarSrc = avatarPreview || (profile?.avatar_url && profile.avatar_url.trim() !== ''
-    ? `/api/media/avatars/${profile.avatar_url}`
-    : profile?.full_name
+  const avatarSrc = avatarPreview
+    || resolveAvatarSrc(profile?.avatar_url)
+    || (profile?.full_name
       ? `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.full_name}`
       : `https://api.dicebear.com/7.x/avataaars/svg?seed=default`);
 

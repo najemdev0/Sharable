@@ -14,12 +14,9 @@ export function SettingsSection({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-32 space-y-3 md:scroll-mt-40">
+    <section id={id} aria-labelledby={`${id}-heading`} className="space-y-4">
       <div className="space-y-1 px-1">
-        <h2
-          id={`${id}-heading`}
-          className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground"
-        >
+        <h2 id={`${id}-heading`} className="text-xl font-bold tracking-tight text-foreground">
           {title}
         </h2>
         {description ? <p className="text-sm leading-relaxed text-muted-foreground">{description}</p> : null}
