@@ -304,7 +304,6 @@ export default function HomePage() {
       <main className="w-full flex-1 pt-16 md:h-full md:min-h-0 md:overflow-hidden md:pt-0">
         <ResizablePanelGroup
           direction="horizontal"
-          autoSaveId="home-profile-split-v1"
           className="h-auto w-full md:h-full md:min-h-0 md:overflow-hidden"
         >
           <ResizablePanel defaultSize={60} minSize={30} maxSize={80} className="min-w-0 md:min-h-0">
