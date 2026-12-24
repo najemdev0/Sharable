@@ -130,12 +130,14 @@ export function BottomNav() {
                           : 'group-hover:bg-black/5 dark:group-hover:bg-white/5'
                       }`}>
                         {(item as any).isProfile && userAvatarUrl && !avatarFailed ? (
-                          <img
-                            src={userAvatarUrl}
-                            alt="User profile"
-                            className="w-full h-full rounded-xl object-cover"
-                            onError={() => setAvatarFailed(true)}
-                          />
+                          <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full">
+                            <img
+                              src={userAvatarUrl}
+                              alt="User profile"
+                              className="h-full w-full object-cover"
+                              onError={() => setAvatarFailed(true)}
+                            />
+                          </span>
                         ) : (
                           <Icon
                             size={24}

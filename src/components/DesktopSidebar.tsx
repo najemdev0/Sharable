@@ -159,14 +159,16 @@ export function DesktopSidebar() {
         </Link>
 
         <Link href="/profile" aria-label="Profile" className={navLinkClass('/profile')}>
-          <span className={`${navIconWrapClass('/profile')} overflow-hidden`}>
+          <span className={navIconWrapClass('/profile')}>
             {userAvatarUrl && !avatarFailed ? (
-              <img
-                src={userAvatarUrl}
-                alt=""
-                className="h-full w-full rounded-xl object-cover"
-                onError={() => setAvatarFailed(true)}
-              />
+              <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full">
+                <img
+                  src={userAvatarUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  onError={() => setAvatarFailed(true)}
+                />
+              </span>
             ) : (
               <UserCircle
                 size={22}
