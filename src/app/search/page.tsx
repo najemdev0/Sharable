@@ -27,8 +27,7 @@ import { PostSkeleton } from '@/components/PostSkeleton';
 import { cn } from '@/lib/utils';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { BottomNav } from '@/components/BottomNav';
-
-type SearchType = 'Posts' | 'Users' | 'Hashtags' | 'Settings' | null;
+import { useSearchFilter, type SearchType } from '@/components/SearchFilterProvider';
 
 const SETTINGS_ITEMS = [
   { label: 'Account Settings', description: 'Profile, password, and account deletion', icon: SettingsIcon, path: '/settings#account' },
@@ -48,8 +47,7 @@ function SearchContent() {
   const { goBack } = useNavBack();
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get('q') || '';
-  const [query, setQuery] = useState(initialQuery);
-  const [searchType, setSearchType] = useState<SearchType>(null);
+  const { searchType, setSearchType, searchQuery: query, setSearchQuery: setQuery } = useSearchFilter();
   const [results, setResults] = useState<{ users: any[], posts: any[], hashtags: any[], settings: any[] }>({
     users: [],
     posts: [],
@@ -141,6 +139,10 @@ function SearchContent() {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery, setQuery]);
 
   useEffect(() => {
     // Initialize with random content on first load

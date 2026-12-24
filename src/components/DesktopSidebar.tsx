@@ -5,9 +5,17 @@ import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { resolveAvatarSrc } from '@/lib/avatar';
-import { Home, Search, PlusSquare, Bell, UserCircle, Settings } from 'lucide-react';
+import { Home, Search, PlusSquare, Bell, UserCircle, Settings, Settings2, X, FileText, CircleUser, Hash } from 'lucide-react';
 import { CreateBottomSheet } from './CreateBottomSheet';
 import { ThemeToggle } from './ThemeToggle';
+import { useSearchFilter, type SearchType } from './SearchFilterProvider';
+
+const SEARCH_FILTER_PILLS: { type: Exclude<SearchType, null>; icon: typeof FileText; label: string }[] = [
+  { type: 'Posts', icon: FileText, label: 'Posts' },
+  { type: 'Users', icon: CircleUser, label: 'Users' },
+  { type: 'Hashtags', icon: Hash, label: 'Hashtags' },
+  { type: 'Settings', icon: Settings, label: 'Settings' },
+];
 
 export function DesktopSidebar() {
   const pathname = usePathname();
@@ -17,6 +25,12 @@ export function DesktopSidebar() {
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [showFilterPills, setShowFilterPills] = useState(false);
+  const { searchType, setSearchType, searchQuery, setSearchQuery } = useSearchFilter();
+
+  useEffect(() => {
+    if (pathname !== '/search') setShowFilterPills(false);
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -70,8 +84,7 @@ export function DesktopSidebar() {
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const query = String(form.get('query') || '').trim();
+    const query = searchQuery.trim();
     router.push(query ? `/search?q=${encodeURIComponent(query)}` : '/search');
   };
 
@@ -101,19 +114,69 @@ export function DesktopSidebar() {
         </Link>
 
         {pathname === '/search' ? (
-          <form onSubmit={handleSearch} className="min-w-0 flex-1">
-            <label className="sr-only" htmlFor="desktop-search">Search Sharable</label>
-            <div className="flex h-11 w-full items-center rounded-full bg-muted px-4 transition-colors focus-within:ring-2 focus-within:ring-foreground/20">
-              <Search size={19} className="mr-2 shrink-0 text-muted-foreground" strokeWidth={1.8} />
-              <input
-                id="desktop-search"
-                name="query"
-                type="search"
-                placeholder="Search Sharable"
-                className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
-              />
-            </div>
-          </form>
+          <div className="relative min-w-0 flex-1">
+            <form onSubmit={handleSearch}>
+              <label className="sr-only" htmlFor="desktop-search">Search Sharable</label>
+              <div className="flex h-11 w-full items-center rounded-full bg-muted pl-4 pr-1.5 transition-colors focus-within:ring-2 focus-within:ring-foreground/20">
+                <Search size={19} className="mr-2 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+                <input
+                  id="desktop-search"
+                  name="query"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder={searchType ? `Search ${searchType}...` : 'Search Sharable'}
+                  className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery('')}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+                  >
+                    <X size={18} strokeWidth={1.8} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Search filters"
+                  aria-expanded={showFilterPills}
+                  onClick={() => setShowFilterPills((open) => !open)}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+                    showFilterPills
+                      ? 'bg-foreground text-background'
+                      : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'
+                  }`}
+                >
+                  <Settings2 size={19} strokeWidth={1.8} />
+                </button>
+              </div>
+            </form>
+
+            {showFilterPills && (
+              <div className="absolute left-0 top-full z-50 mt-2 flex items-center gap-2 rounded-2xl border border-border bg-background p-2 shadow-lg">
+                {SEARCH_FILTER_PILLS.map(({ type, icon: Icon, label }) => {
+                  const isActive = searchType === type;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setSearchType((prev) => (prev === type ? null : type))}
+                      className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border text-muted-foreground hover:border-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Icon size={16} strokeWidth={1.75} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         ) : (
           <Link
             href="/search"
@@ -159,14 +222,16 @@ export function DesktopSidebar() {
         </Link>
 
         <Link href="/profile" aria-label="Profile" className={navLinkClass('/profile')}>
-          <span className={`${navIconWrapClass('/profile')} overflow-hidden`}>
+          <span className={navIconWrapClass('/profile')}>
             {userAvatarUrl && !avatarFailed ? (
-              <img
-                src={userAvatarUrl}
-                alt=""
-                className="h-full w-full rounded-xl object-cover"
-                onError={() => setAvatarFailed(true)}
-              />
+              <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full">
+                <img
+                  src={userAvatarUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  onError={() => setAvatarFailed(true)}
+                />
+              </span>
             ) : (
               <UserCircle
                 size={22}
