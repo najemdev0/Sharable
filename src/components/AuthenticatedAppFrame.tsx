@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { DesktopSidebar } from './DesktopSidebar';
+import { SearchFilterProvider } from './SearchFilterProvider';
 import { isNavHidden } from '@/lib/nav-visibility';
 
 export function AuthenticatedAppFrame({ children }: { children: React.ReactNode }) {
@@ -31,13 +32,13 @@ export function AuthenticatedAppFrame({ children }: { children: React.ReactNode 
   }, [pathname]);
 
   if (!checked || !authenticated) {
-    return <>{children}</>;
+    return <SearchFilterProvider>{children}</SearchFilterProvider>;
   }
 
   return (
-    <>
+    <SearchFilterProvider>
       {!navHidden && <DesktopSidebar />}
       <div className={navHidden ? 'w-full' : 'w-full md:pt-20'}>{children}</div>
-    </>
+    </SearchFilterProvider>
   );
 }
