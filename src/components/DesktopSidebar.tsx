@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { resolveAvatarSrc } from '@/lib/avatar';
-import { Home, Search, PlusSquare, Bell, UserCircle, Settings2 } from 'lucide-react';
+import { Home, Search, PlusSquare, Bell, UserCircle, Settings } from 'lucide-react';
 import { CreateBottomSheet } from './CreateBottomSheet';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -100,19 +100,32 @@ export function DesktopSidebar() {
           </span>
         </Link>
 
-        <form onSubmit={handleSearch} className="min-w-0 flex-1" onClick={() => pathname !== '/search' && router.push('/search')}>
-          <label className="sr-only" htmlFor="desktop-search">Search Sharable</label>
-          <div className="flex h-11 w-full items-center rounded-full bg-muted px-4 transition-colors focus-within:ring-2 focus-within:ring-foreground/20">
-            <Search size={19} className="mr-2 shrink-0 text-muted-foreground" strokeWidth={1.8} />
-            <input
-              id="desktop-search"
-              name="query"
-              type="search"
-              placeholder="Search Sharable"
-              className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
-            />
-          </div>
-        </form>
+        {pathname === '/search' ? (
+          <form onSubmit={handleSearch} className="min-w-0 flex-1">
+            <label className="sr-only" htmlFor="desktop-search">Search Sharable</label>
+            <div className="flex h-11 w-full items-center rounded-full bg-muted px-4 transition-colors focus-within:ring-2 focus-within:ring-foreground/20">
+              <Search size={19} className="mr-2 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+              <input
+                id="desktop-search"
+                name="query"
+                type="search"
+                placeholder="Search Sharable"
+                className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+          </form>
+        ) : (
+          <Link
+            href="/search"
+            aria-label="Search Sharable"
+            className="min-w-0 flex-1 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="flex h-11 w-full items-center rounded-full bg-muted px-4 transition-colors hover:bg-muted/80">
+              <Search size={19} className="mr-2 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+              <span className="min-w-0 flex-1 truncate text-base text-muted-foreground">Search Sharable</span>
+            </div>
+          </Link>
+        )}
 
         <ThemeToggle />
 
@@ -122,7 +135,7 @@ export function DesktopSidebar() {
           title="Settings"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
         >
-          <Settings2 size={21} strokeWidth={1.8} />
+          <Settings size={21} strokeWidth={1.8} />
         </Link>
 
         <button

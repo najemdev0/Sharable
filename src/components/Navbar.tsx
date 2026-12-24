@@ -1,6 +1,6 @@
 'use client';
 
-import { Share2, Settings2, MessageCircle, UserCircle } from 'lucide-react';
+import { Share2, Settings, MessageCircle, UserCircle } from 'lucide-react';
 import { useScrollDirection } from '@/hooks/use-scroll-direction';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
@@ -63,7 +63,7 @@ export function Navbar() {
       <nav className="fixed top-0 left-0 right-0 z-50 w-full px-4 h-16 flex items-center justify-between bg-background">
         {/* Left: Settings */}
         <div className="flex items-center w-10">
-          <Settings2 className="w-6 h-6 text-foreground" strokeWidth={1.5} />
+          <Settings className="w-6 h-6 text-foreground" strokeWidth={1.5} />
         </div>
 
         {/* Center: Share */}
