@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { resolveAvatarSrc } from '@/lib/avatar';
-import { Home, Search, PlusSquare, Bell, UserCircle, Settings2 } from 'lucide-react';
+import { Home, Search, PlusSquare, Bell, UserCircle, Settings } from 'lucide-react';
 import { CreateBottomSheet } from './CreateBottomSheet';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -122,7 +122,7 @@ export function DesktopSidebar() {
           title="Settings"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
         >
-          <Settings2 size={21} strokeWidth={1.8} />
+          <Settings size={21} strokeWidth={1.8} />
         </Link>
 
         <button
