@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
 import {
   CircleUser,
   Calendar,
@@ -115,14 +114,21 @@ export function RegisterForm({ onSuccess, onSwitchToLogin }: RegisterFormProps) 
       }
 
       if (formData.avatar && data.userId) {
-        const fileExt = formData.avatar.name.split('.').pop();
-        const fileName = `${data.userId}-${Math.random()}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage
-          .from('avatars')
-          .upload(fileName, formData.avatar);
-
-        if (!uploadError) {
-          await supabase.from('profiles').update({ avatar_url: fileName }).eq('id', data.userId);
+        try {
+          const fd = new FormData();
+          fd.append('file', formData.avatar);
+          fd.append('bucket', 'avatars');
+          const uploadRes = await fetch('/api/upload', { method: 'POST', body: fd });
+          if (uploadRes.ok) {
+            const { path } = await uploadRes.json();
+            await fetch('/api/profile', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ avatarUrl: path }),
+            });
+          }
+        } catch (avatarError) {
+          console.error('Avatar upload failed during registration:', avatarError);
         }
       }
 
