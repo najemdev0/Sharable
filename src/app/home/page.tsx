@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { resolveAvatarSrc } from '@/lib/avatar';
 import { PostCard } from '@/components/PostCard';
 import { BottomNav } from '@/components/BottomNav';
 import { Menu, Share2, Settings, UserCircle, Plus } from 'lucide-react';
@@ -188,6 +189,15 @@ export default function HomePage() {
             avatar_url: profileRes.data.avatar_url || '',
             username: profileRes.data.username || '',
           });
+        } else {
+          const sessionProfile = (user as { profile?: { full_name?: string; avatar_url?: string; username?: string } }).profile;
+          if (sessionProfile) {
+            setCurrentUserProfile({
+              full_name: sessionProfile.full_name || '',
+              avatar_url: sessionProfile.avatar_url || '',
+              username: sessionProfile.username || '',
+            });
+          }
         }
         if (followsRes.data) {
           setFollowingIds(new Set(followsRes.data.map((f: any) => f.following_id)));
@@ -281,7 +291,7 @@ export default function HomePage() {
         <MainMenu 
           open={mainMenuOpen} 
           onClose={() => setMainMenuOpen(false)} 
-          avatarSrc={currentUserProfile?.avatar_url || null} 
+          avatarSrc={resolveAvatarSrc(currentUserProfile?.avatar_url)} 
           feedMode={feedMode} 
           onFeedModeChange={(mode) => {
             if (mode === 'explore' || mode === 'following') {
@@ -297,8 +307,8 @@ export default function HomePage() {
       <main className="flex-1 max-w-2xl mx-auto w-full pt-16">
         {/* Post create shortcut */}
         <div className="h-16 flex items-center gap-3 px-4 bg-background border-b border-black/5 dark:border-white/5">
-          {currentUserProfile?.avatar_url ? (
-            <img src={currentUserProfile.avatar_url} alt="Profile" className="shrink-0 w-10 h-10 rounded-full object-cover" />
+          {resolveAvatarSrc(currentUserProfile?.avatar_url) ? (
+            <img src={resolveAvatarSrc(currentUserProfile?.avatar_url) || ''} alt="Profile" className="shrink-0 w-10 h-10 rounded-full object-cover" />
           ) : (
             <div className="shrink-0 w-10 h-10 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center">
               <UserCircle size={28} strokeWidth={1} className="text-zinc-500 dark:text-zinc-400" />

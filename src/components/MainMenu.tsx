@@ -7,6 +7,7 @@ import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { resolveAvatarSrc } from '@/lib/avatar';
 
 interface MainMenuProps {
   open: boolean;
@@ -21,6 +22,7 @@ export function MainMenu({ open, onClose, avatarSrc, feedMode, onFeedModeChange 
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
   const [alertsEnabled, setAlertsEnabled] = useState(true);
+  const resolvedAvatarSrc = resolveAvatarSrc(avatarSrc);
 
   useEffect(() => {
     if (open) {
@@ -99,8 +101,8 @@ export function MainMenu({ open, onClose, avatarSrc, feedMode, onFeedModeChange 
               {/* Post create shortcut */}
               <div className="h-16 flex items-center gap-3 px-4">
                 <div className="shrink-0 w-10 h-10 rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center border border-zinc-300 dark:border-zinc-700">
-                  {avatarSrc ? (
-                    <img src={avatarSrc} alt="Profile" className="w-full h-full object-cover" />
+                  {resolvedAvatarSrc ? (
+                    <img src={resolvedAvatarSrc} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
                     <UserCircle size={24} strokeWidth={1.5} className="text-zinc-500 dark:text-zinc-400" />
                   )}

@@ -4,6 +4,7 @@ import { useNavBack } from '@/components/NavigationHistoryProvider';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { resolveAvatarSrc } from '@/lib/avatar';
 import { PostCard } from '@/components/PostCard';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { BottomNav } from '@/components/BottomNav';
@@ -158,11 +159,10 @@ export default function UserProfilePage() {
     ? `/api/media/covers/${profile.cover_url}`
     : null;
 
-  const avatarSrc = profile?.avatar_url && profile.avatar_url.trim() !== ''
-    ? `/api/media/avatars/${profile.avatar_url}`
-    : profile?.full_name
+  const avatarSrc = resolveAvatarSrc(profile?.avatar_url)
+    || (profile?.full_name
       ? `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.full_name}`
-      : `https://api.dicebear.com/7.x/avataaars/svg?seed=default`;
+      : `https://api.dicebear.com/7.x/avataaars/svg?seed=default`);
 
   const formatDate = (dateString: string) => {
     if (!dateString) return 'Not set';

@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Home, Search, PlusSquare, Bell, UserCircle } from 'lucide-react';
+import { resolveAvatarSrc } from '@/lib/avatar';
+import { Home, Search, PlusSquare, Bell, UserCircle, Settings2 } from 'lucide-react';
 import { CreateBottomSheet } from './CreateBottomSheet';
+import { ThemeToggle } from './ThemeToggle';
 
 export function DesktopSidebar() {
   const pathname = usePathname();
@@ -14,35 +16,32 @@ export function DesktopSidebar() {
   const [userId, setUserId] = useState<string | null>(null);
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
     const getSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
-      let id = session?.user?.id;
-      if (!id) {
+      let user = session?.user as { id?: string; profile?: { avatar_url?: string | null } } | null | undefined;
+      if (!user?.id) {
         try {
           const response = await fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' });
-          const data = await response.json();
-          id = data?.user?.id;
+          const data = response.ok ? await response.json() : null;
+          user = data?.user ?? null;
         } catch {
-          id = undefined;
+          user = null;
         }
       }
-      if (!id) return;
-      setUserId(id);
-
-      const { data } = await supabase
-        .from('profiles')
-        .select('avatar_url')
-        .eq('id', id)
-        .single();
-
-      if (data?.avatar_url?.trim()) {
-        setUserAvatarUrl(`/api/media/avatars/${data.avatar_url}`);
-      }
+      if (!active || !user?.id) return;
+      setUserId(user.id);
+      setUserAvatarUrl(resolveAvatarSrc(user.profile?.avatar_url));
     };
 
     getSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -78,10 +77,15 @@ export function DesktopSidebar() {
 
   const navLinkClass = (href: string) => {
     const active = pathname === href;
-    return `flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${
-      active
-        ? 'bg-foreground text-background'
-        : 'text-foreground hover:bg-muted'
+    return `flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-colors ${
+      active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
+    }`;
+  };
+
+  const navIconWrapClass = (href: string) => {
+    const active = pathname === href;
+    return `flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+      active ? 'bg-black/5 dark:bg-white/10' : 'hover:bg-black/5 dark:hover:bg-white/5'
     }`;
   };
 
@@ -89,9 +93,11 @@ export function DesktopSidebar() {
     <>
       <CreateBottomSheet isOpen={showCreateSheet} onClose={() => setShowCreateSheet(false)} />
 
-      <header className="hidden md:flex fixed left-0 right-0 top-0 z-40 h-20 items-center gap-3 border-b border-border bg-background/95 px-6 backdrop-blur">
+      <header className="hidden md:flex fixed left-0 right-0 top-0 z-40 h-20 items-center gap-2 border-b border-border bg-background/95 px-6 backdrop-blur">
         <Link href="/home" aria-label="Home" className={navLinkClass('/home')}>
-          <Home size={21} strokeWidth={1.8} fill={pathname === '/home' ? 'currentColor' : 'none'} />
+          <span className={navIconWrapClass('/home')}>
+            <Home size={21} strokeWidth={pathname === '/home' ? 2.5 : 1.8} fill={pathname === '/home' ? 'currentColor' : 'none'} />
+          </span>
         </Link>
 
         <form onSubmit={handleSearch} className="min-w-0 flex-1" onClick={() => pathname !== '/search' && router.push('/search')}>
@@ -108,6 +114,17 @@ export function DesktopSidebar() {
           </div>
         </form>
 
+        <ThemeToggle />
+
+        <Link
+          href="/settings"
+          aria-label="Settings"
+          title="Settings"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
+        >
+          <Settings2 size={21} strokeWidth={1.8} />
+        </Link>
+
         <button
           type="button"
           aria-label="Create"
@@ -118,20 +135,33 @@ export function DesktopSidebar() {
         </button>
 
         <Link href="/alerts" aria-label="Alerts" className={`${navLinkClass('/alerts')} relative`}>
-          <Bell size={21} strokeWidth={1.8} fill={pathname === '/alerts' ? 'currentColor' : 'none'} />
+          <span className={navIconWrapClass('/alerts')}>
+            <Bell size={21} strokeWidth={pathname === '/alerts' ? 2.5 : 1.8} fill={pathname === '/alerts' ? 'currentColor' : 'none'} />
+          </span>
           {unreadCount > 0 && (
-            <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
         </Link>
 
-        <Link href="/profile" aria-label="Profile" className={`${navLinkClass('/profile')} overflow-hidden`}>
-          {userAvatarUrl ? (
-            <img src={userAvatarUrl} alt="Profile" className="h-full w-full object-cover" />
-          ) : (
-            <UserCircle size={22} strokeWidth={1.8} fill={pathname === '/profile' ? 'currentColor' : 'none'} />
-          )}
+        <Link href="/profile" aria-label="Profile" className={navLinkClass('/profile')}>
+          <span className={`${navIconWrapClass('/profile')} overflow-hidden`}>
+            {userAvatarUrl && !avatarFailed ? (
+              <img
+                src={userAvatarUrl}
+                alt=""
+                className="h-full w-full rounded-xl object-cover"
+                onError={() => setAvatarFailed(true)}
+              />
+            ) : (
+              <UserCircle
+                size={22}
+                strokeWidth={pathname === '/profile' ? 2.5 : 1.8}
+                fill={pathname === '/profile' ? 'currentColor' : 'none'}
+              />
+            )}
+          </span>
         </Link>
       </header>
     </>

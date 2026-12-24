@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { resolveAvatarSrc } from '@/lib/avatar';
 import { PostCard } from '@/components/PostCard';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { BottomNav } from '@/components/BottomNav';
@@ -313,9 +314,7 @@ export default function ProfilePage() {
     ? `/api/media/covers/${profile.cover_url}`
     : null;
 
-  const avatarSrc = profile?.avatar_url && profile.avatar_url.trim() !== ''
-    ? `/api/media/avatars/${profile.avatar_url}`
-    : null;
+  const avatarSrc = resolveAvatarSrc(profile?.avatar_url);
 
   const formatDate = (dateString: string) => {
     if (!dateString) return 'Not set';
