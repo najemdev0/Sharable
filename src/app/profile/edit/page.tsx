@@ -111,41 +111,55 @@ export default function EditProfilePage() {
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const loadingToast = toast.loading('Compressing image...');
-      try {
-        const options = {
-          maxSizeMB: 0.2, // Small target for avatar
-          maxWidthOrHeight: 500,
-          useWebWorker: true,
-        };
-        const compressedFile = await imageCompression(file, options);
-        setNewAvatar(new File([compressedFile], file.name, { type: file.type }));
-        setAvatarPreview(URL.createObjectURL(compressedFile));
-        toast.success('Avatar ready', { id: loadingToast });
-      } catch (err) {
-        toast.error('Failed to process avatar', { id: loadingToast });
-      }
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select an image file');
+      return;
+    }
+
+    const loadingToast = toast.loading('Compressing image...');
+    try {
+      const compressedFile = await imageCompression(file, {
+        maxSizeMB: 0.2, // Small target for avatar
+        maxWidthOrHeight: 500,
+        useWebWorker: true,
+      });
+      setNewAvatar(new File([compressedFile], file.name, { type: compressedFile.type || file.type }));
+      setAvatarPreview(URL.createObjectURL(compressedFile));
+      setDeleteAvatar(false);
+      toast.success('Avatar ready', { id: loadingToast });
+    } catch (err) {
+      console.error('Avatar processing failed:', err);
+      toast.error('Failed to process avatar', { id: loadingToast });
     }
   };
 
   const handleCoverChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const loadingToast = toast.loading('Compressing image...');
-      try {
-        const options = {
-          maxSizeMB: 0.5, // Cover can be slightly larger
-          maxWidthOrHeight: 1200,
-          useWebWorker: true,
-        };
-        const compressedFile = await imageCompression(file, options);
-        setNewCover(new File([compressedFile], file.name, { type: file.type }));
-        setCoverPreview(URL.createObjectURL(compressedFile));
-        toast.success('Cover ready', { id: loadingToast });
-      } catch (err) {
-        toast.error('Failed to process cover', { id: loadingToast });
-      }
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select an image file');
+      return;
+    }
+
+    const loadingToast = toast.loading('Compressing image...');
+    try {
+      const compressedFile = await imageCompression(file, {
+        maxSizeMB: 0.5, // Cover can be slightly larger
+        maxWidthOrHeight: 1200,
+        useWebWorker: true,
+      });
+      setNewCover(new File([compressedFile], file.name, { type: compressedFile.type || file.type }));
+      setCoverPreview(URL.createObjectURL(compressedFile));
+      setDeleteCover(false);
+      toast.success('Cover ready', { id: loadingToast });
+    } catch (err) {
+      console.error('Cover processing failed:', err);
+      toast.error('Failed to process cover', { id: loadingToast });
     }
   };
 
@@ -163,72 +177,80 @@ export default function EditProfilePage() {
     toast.success('Cover photo will be deleted');
   };
 
+  const uploadImage = async (file: File, bucket: 'avatars' | 'covers'): Promise<string> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('bucket', bucket);
+    const res = await fetch('/api/upload', { method: 'POST', body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `${bucket === 'avatars' ? 'Avatar' : 'Cover'} upload failed`);
+    }
+    return data.path as string;
+  };
+
   const handleSave = async () => {
-    if (!profile) return;
+    if (!profile || saving) return;
+
+    if (!fullName.trim()) {
+      toast.error('Full name is required');
+      return;
+    }
 
     setSaving(true);
 
     try {
-      let avatarUrl = profile.avatar_url;
-      let coverUrl = profile.cover_url;
+      let avatarUrl = profile.avatar_url || '';
+      let coverUrl = profile.cover_url || '';
 
       // Handle avatar deletion or upload
       if (deleteAvatar) {
         avatarUrl = '';
       } else if (newAvatar) {
-        const fd = new FormData();
-        fd.append('file', newAvatar);
-        fd.append('bucket', 'avatars');
-        const res = await fetch('/api/upload', { method: 'POST', body: fd });
-        if (!res.ok) throw new Error('Avatar upload failed');
-        const { path } = await res.json();
-        avatarUrl = path;
+        avatarUrl = await uploadImage(newAvatar, 'avatars');
       }
 
       // Handle cover deletion or upload
       if (deleteCover) {
         coverUrl = '';
       } else if (newCover) {
-        const fd = new FormData();
-        fd.append('file', newCover);
-        fd.append('bucket', 'covers');
-        const res = await fetch('/api/upload', { method: 'POST', body: fd });
-        if (!res.ok) throw new Error('Cover upload failed');
-        const { path } = await res.json();
-        coverUrl = path;
+        coverUrl = await uploadImage(newCover, 'covers');
       }
 
       const isBrand = profile.account_type === 'brand';
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          full_name: fullName.trim(),
-          identity_tag: identityTag,
-          avatar_url: avatarUrl,
-          cover_url: coverUrl,
-          // Personal fields
-          ...(isBrand ? {} : {
-            bio: bio.trim(),
-            date_of_birth: dateOfBirth || null,
-            gender: gender,
-            relationship_status: relationshipStatus || null,
-          }),
-          // Brand fields
-          ...(isBrand ? {
-            description: description.trim(),
-            since: since || null,
-            org_type: orgType || null,
-          } : {}),
-        })
-        .eq('id', profile.id);
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          identityTag,
+          avatarUrl,
+          coverUrl,
+          ...(isBrand
+            ? {
+                description: description.trim(),
+                since: since || null,
+                orgType: orgType || null,
+              }
+            : {
+                bio: bio.trim(),
+                dateOfBirth: dateOfBirth || null,
+                gender: gender || null,
+                relationshipStatus: relationshipStatus || null,
+              }),
+        }),
+      });
 
-      if (error) throw error;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update profile');
+      }
 
       toast.success('Profile updated successfully!');
       router.push('/profile');
     } catch (error) {
       console.error('Error updating profile:', error);
-      toast.error('Failed to update profile');
+      toast.error(error instanceof Error ? error.message : 'Failed to update profile');
     } finally {
       setSaving(false);
     }
@@ -244,9 +266,11 @@ export default function EditProfilePage() {
         <div className="relative">
           <input
             ref={coverInputRef}
+            id="cover-file-input"
             type="file"
             accept="image/*"
             onChange={handleCoverChange}
+            aria-label="Upload cover photo"
             className="hidden"
           />
           
@@ -300,9 +324,11 @@ export default function EditProfilePage() {
           {/* Avatar - 80px, halfway down cover photo */}
           <input
             ref={avatarInputRef}
+            id="avatar-file-input"
             type="file"
             accept="image/*"
             onChange={handleAvatarChange}
+            aria-label="Upload profile photo"
             className="hidden"
           />
           <div 

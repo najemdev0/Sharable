@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
     const { data: profile, error } = await admin
       .from('profiles')
       .select(
-        'id, full_name, username, avatar_url, bio, location, website, is_public, created_at, last_seen, status, account_type'
+        'id, full_name, username, avatar_url, cover_url, identity_tag, bio, description, date_of_birth, gender, relationship_status, since, org_type, location, website, is_public, created_at, last_seen, status, account_type'
       )
       .eq('username', normalized)
       .maybeSingle();
