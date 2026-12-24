@@ -52,6 +52,7 @@ export default function ProfilePage() {
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isEmbeddedProfile, setIsEmbeddedProfile] = useState(false);
 
   // Share Profile Bottom Sheet
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
@@ -65,6 +66,7 @@ export default function ProfilePage() {
   const scanIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    setIsEmbeddedProfile(new URLSearchParams(window.location.search).get('embedded') === 'home-profile');
     if (menuOpen || shareSheetOpen) {
       document.body.classList.add('no-scroll');
     } else {
@@ -329,7 +331,7 @@ export default function ProfilePage() {
     return (
       <>
         <ProfileSkeleton />
-        <BottomNav />
+        {!isEmbeddedProfile && <BottomNav />}
       </>
     );
   }
@@ -343,7 +345,7 @@ export default function ProfilePage() {
         avatarSrc={avatarSrc}
       />
 
-      <main className="w-full pb-20">
+      <main className={`w-full ${isEmbeddedProfile ? 'pb-0' : 'pb-20'}`}>
         <div className="relative">
           <div className="w-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden" style={{height: '120px'}}>
             {coverSrc ? (
@@ -842,7 +844,7 @@ export default function ProfilePage() {
         )}
       </AnimatePresence>
 
-      <BottomNav />
+      {!isEmbeddedProfile && <BottomNav />}
     </div>
   );
 }

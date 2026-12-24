@@ -42,11 +42,6 @@ type Profile = {
   full_name: string | null;
   username: string;
   avatar_url: string | null;
-  cover_url?: string | null;
-  bio?: string | null;
-  description?: string | null;
-  account_type?: string | null;
-  identity_tag?: string | null;
   [key: string]: unknown;
 };
 
@@ -389,65 +384,15 @@ export default function HomePage() {
           </section>
 
           <aside className="hidden min-w-0 md:block">
-            <section className="sticky top-24 mt-6 overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
-              <div className="h-20 bg-gradient-to-br from-zinc-200 via-zinc-100 to-stone-200 dark:from-zinc-900 dark:via-zinc-800 dark:to-neutral-900">
-                {profile?.cover_url && (
-                  <img
-                    src={`/api/media/covers/${profile.cover_url}`}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                )}
-              </div>
-              <div className="-mt-10 px-5 pb-5">
-                <div className="flex justify-center">
-                  <Link
-                    href="/profile"
-                    aria-label="Open your profile"
-                    className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-background bg-zinc-100 dark:bg-zinc-900"
-                  >
-                    {resolveAvatarSrc(profile?.avatar_url || currentUserProfile?.avatar_url) ? (
-                      <img
-                        src={resolveAvatarSrc(profile?.avatar_url || currentUserProfile?.avatar_url) || ''}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <UserCircle size={48} strokeWidth={1} className="text-zinc-500 dark:text-zinc-400" />
-                    )}
-                  </Link>
-                </div>
-                <div className="mt-3 text-center">
-                  <h2 className="truncate text-base font-bold text-foreground">
-                    {profile?.full_name || currentUserProfile?.full_name || profile?.username || 'Your profile'}
-                  </h2>
-                  {(profile?.username || currentUserProfile?.username) && (
-                    <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                      @{profile?.username || currentUserProfile?.username}
-                    </p>
-                  )}
-                </div>
-                {(profile?.bio || profile?.description) && (
-                  <p className="mt-4 line-clamp-3 text-center text-sm leading-relaxed text-muted-foreground">
-                    {profile?.account_type === 'brand' ? profile.description : profile?.bio || profile?.description}
-                  </p>
-                )}
-                <div className="mt-5 grid grid-cols-2 gap-2">
-                  <Link
-                    href="/profile"
-                    className="flex h-10 items-center justify-center rounded-full bg-muted px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/70"
-                  >
-                    View profile
-                  </Link>
-                  <Link
-                    href="/profile/edit"
-                    className="flex h-10 items-center justify-center rounded-full border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
-                  >
-                    Edit profile
-                  </Link>
-                </div>
-              </div>
-            </section>
+            <div className="sticky top-24 mt-6 h-[calc(100vh-7rem)] overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
+              <iframe
+                src="/profile?embedded=home-profile"
+                title="Your profile page"
+                loading="lazy"
+                allow="camera; clipboard-read; clipboard-write"
+                className="h-full w-full border-0 bg-background"
+              />
+            </div>
           </aside>
         </div>
       </main>
