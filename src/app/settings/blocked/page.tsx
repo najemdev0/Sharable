@@ -1,11 +1,10 @@
 'use client';
-import { useNavBack } from '@/components/NavigationHistoryProvider';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { supabase } from '@/lib/supabase';
-import { ArrowLeft, UserX } from 'lucide-react';
-import { Loader } from '@/components/ui/loader';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Loader2, UserX } from 'lucide-react';
+import { toast } from 'sonner';
+import { useNavBack } from '@/components/NavigationHistoryProvider';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,143 +15,179 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { SettingsCard, secondaryButtonClass } from '@/components/settings/ui';
 
 interface BlockedUser {
   id: string;
-  blocked_user_id: string;
-  blocked_user: {
-    full_name: string;
+  blockedAt: string;
+  profile: {
+    id: string;
+    fullName: string;
     username: string;
-    avatar_url: string;
+    avatarUrl: string;
   };
 }
 
-export default function BlockedUsersPage() {
-  const router = useRouter();
-  const { goBack } = useNavBack();
-  const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showUnblockDialog, setShowUnblockDialog] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<BlockedUser | null>(null);
+function resolveAvatarUrl(avatarUrl: string) {
+  if (!avatarUrl) return '';
+  if (avatarUrl.startsWith('http') || avatarUrl.startsWith('/')) return avatarUrl;
+  return `/api/media/avatars/${avatarUrl}`;
+}
 
-  useEffect(() => {
-    fetchBlockedUsers();
+export default function BlockedUsersPage() {
+  const { goBack } = useNavBack();
+  const [users, setUsers] = useState<BlockedUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedUser, setSelectedUser] = useState<BlockedUser | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [unblocking, setUnblocking] = useState(false);
+
+  const loadBlockedUsers = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await fetch('/api/settings/blocked', { credentials: 'include', cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Could not load blocked users');
+      setUsers(Array.isArray(data.users) ? data.users : []);
+    } catch (err: any) {
+      setError(err?.message || 'Could not load blocked users');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const fetchBlockedUsers = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      const { data } = await supabase
-        .from('blocked_users')
-        .select(`
-          id,
-          blocked_user_id,
-          blocked_user:profiles!blocked_user_id(full_name, username, avatar_url)
-        `)
-        .eq('user_id', user.id);
-      
-      if (data) {
-        setBlockedUsers(data as any);
-      }
-    }
-    setLoading(false);
-  };
+  useEffect(() => {
+    loadBlockedUsers();
+  }, [loadBlockedUsers]);
 
   const handleUnblock = async () => {
-    if (!selectedUser) return;
-    
-    await supabase
-      .from('blocked_users')
-      .delete()
-      .eq('id', selectedUser.id);
-    
-    setBlockedUsers(prev => prev.filter(u => u.id !== selectedUser.id));
-    setShowUnblockDialog(false);
-    setSelectedUser(null);
-  };
-
-  const getAvatarUrl = (user: BlockedUser) => {
-    if (user.blocked_user?.avatar_url) {
-      return `/api/media/avatars/${user.blocked_user.avatar_url}`;
+    if (!selectedUser || unblocking) return;
+    setUnblocking(true);
+    try {
+      const response = await fetch(`/api/users/${encodeURIComponent(selectedUser.id)}/block`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Could not unblock user');
+      setUsers((current) => current.filter((user) => user.id !== selectedUser.id));
+      toast.success(`Unblocked @${selectedUser.profile.username}`);
+      setDialogOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not unblock user. Please try again.');
+    } finally {
+      setUnblocking(false);
     }
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.blocked_user?.full_name || 'default'}`;
   };
 
   return (
-      <div className="min-h-screen bg-background text-foreground selection:bg-black dark:selection:bg-white selection:text-white dark:selection:text-black">
-        <header className="fixed top-0 left-0 right-0 z-50 px-4 h-16 flex items-center bg-transparent border-b-0">
-          <button onClick={() => goBack()} className="p-2 -ml-2 text-foreground hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-colors">
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <span className="ml-2 font-bold text-lg">Blocked Users</span>
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur md:top-20">
+        <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-4 md:px-8">
+          <button
+            type="button"
+            onClick={() => goBack()}
+            aria-label="Go back"
+            className="-ml-2 flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowLeft size={22} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <h1 className="text-lg font-bold tracking-tight">Blocked users</h1>
+        </div>
       </header>
 
-      <main className="w-full pt-16 pb-20">
-          <div className="p-4">
-            {loading ? (
-                <Loader />
-            ) : blockedUsers.length > 0 ? (
-
-            <div className="space-y-2">
-              {blockedUsers.map((user) => (
-                <div
-                  key={user.id}
-                    className="flex items-center justify-between p-4 bg-zinc-100 dark:bg-zinc-900/50 rounded-2xl border border-black/5 dark:border-white/5"
-                >
-                  <div className="flex items-center gap-3">
+      <main className="mx-auto w-full max-w-2xl px-4 pb-24 pt-6 md:px-8 md:pt-8">
+        {loading ? (
+          <div className="space-y-2" aria-label="Loading blocked users" role="status">
+            {[0, 1, 2].map((item) => (
+              <Skeleton key={item} className="h-[72px] w-full rounded-2xl" />
+            ))}
+          </div>
+        ) : error ? (
+          <SettingsCard className="px-4 py-8 text-center">
+            <p role="alert" className="text-sm text-muted-foreground">
+              {error}
+            </p>
+            <button type="button" onClick={loadBlockedUsers} className={`${secondaryButtonClass} mt-4`}>
+              Try again
+            </button>
+          </SettingsCard>
+        ) : users.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
+            <span className="mb-4 flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <UserX size={26} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <h2 className="text-base font-semibold">No blocked users</h2>
+            <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-muted-foreground">
+              People you block will appear here. Blocking hides their posts and stops them from interacting with you.
+            </p>
+          </div>
+        ) : (
+          <SettingsCard className="divide-y divide-border">
+            {users.map((user) => {
+              const avatarSrc = resolveAvatarUrl(user.profile.avatarUrl);
+              const initials = (user.profile.fullName || user.profile.username || '?').trim().charAt(0).toUpperCase();
+              return (
+                <div key={user.id} className="flex items-center gap-3 px-4 py-3.5">
+                  {avatarSrc ? (
                     <img
-                      src={getAvatarUrl(user)}
-                      alt={user.blocked_user?.full_name}
-                      className="w-12 h-12 rounded-full object-cover bg-zinc-200 dark:bg-zinc-800"
+                      src={avatarSrc}
+                      alt=""
+                      className="size-11 shrink-0 rounded-full bg-muted object-cover"
                     />
-                    <div>
-                      <p className="font-medium">{user.blocked_user?.full_name}</p>
-                      <p className="text-sm text-zinc-500">@{user.blocked_user?.username}</p>
-                    </div>
+                  ) : (
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
+                      {initials}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{user.profile.fullName || user.profile.username}</p>
+                    <p className="truncate text-xs text-muted-foreground">@{user.profile.username}</p>
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       setSelectedUser(user);
-                      setShowUnblockDialog(true);
+                      setDialogOpen(true);
                     }}
-                      className="px-4 py-2 bg-zinc-200 dark:bg-zinc-800 text-foreground text-sm font-medium rounded-full hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors"
+                    className="h-9 shrink-0 rounded-full border border-border px-4 text-xs font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Unblock
                   </button>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-                <div className="w-16 h-16 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mb-4">
-                <UserX className="w-8 h-8 text-zinc-500" />
-              </div>
-              <h3 className="text-xl font-bold mb-2">No blocked users</h3>
-              <p className="text-zinc-500 max-w-[240px]">
-                You haven't blocked anyone yet
-              </p>
-            </div>
-          )}
-        </div>
+              );
+            })}
+          </SettingsCard>
+        )}
       </main>
 
-        <AlertDialog open={showUnblockDialog} onOpenChange={setShowUnblockDialog}>
-          <AlertDialogContent className="bg-white dark:bg-zinc-900 border-black/10 dark:border-white/10">
-            <AlertDialogHeader>
-              <AlertDialogTitle>Unblock user?</AlertDialogTitle>
-              <AlertDialogDescription className="text-zinc-500 dark:text-zinc-400">
-              Are you sure you want to unblock {selectedUser?.blocked_user?.full_name}? They will be able to see your posts and interact with you again.
+      <AlertDialog open={dialogOpen} onOpenChange={(open) => {
+        setDialogOpen(open);
+        if (!open && !unblocking) setSelectedUser(null);
+      }}>
+        <AlertDialogContent className="rounded-2xl border border-border bg-card">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unblock @{selectedUser?.profile.username}?</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              {selectedUser?.profile.fullName || 'This user'} will be able to see your posts and interact with you again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-zinc-100 dark:bg-zinc-800 border-black/10 dark:border-white/10 hover:bg-zinc-200 dark:hover:bg-zinc-700">
+            <AlertDialogCancel className="rounded-xl" disabled={unblocking}>
               Cancel
             </AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleUnblock}
-              className="bg-black dark:bg-white text-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200"
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                handleUnblock();
+              }}
+              disabled={unblocking}
+              className="rounded-xl bg-primary text-primary-foreground hover:opacity-90"
             >
-              Unblock
+              {unblocking ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}
+              {unblocking ? 'Unblocking…' : 'Unblock'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

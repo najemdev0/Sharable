@@ -36,48 +36,18 @@ export default function PostPage() {
           if (profile) setCurrentUserProfile(profile);
         }
 
-        // Get post by username and slug
-        const { data: postData, error: postError } = await supabase
-          .from('posts')
-          .select(`
-            id,
-            user_id,
-            content,
-            media_url,
-            media_type,
-            media_urls,
-            media_types,
-            slug,
-            created_at,
-            post_number,
-            location_name,
-            location_latitude,
-            location_longitude,
-            likes_count,
-            comments_count,
-            reposts_count,
-            views_count,
-            is_community_post,
-            community_id,
-            user:profiles!posts_author_id_fkey(id, full_name, username, avatar_url, post_display_mode),
-            community:communities(id, name)
-          `)
-          .eq('slug', slug)
-          .single();
+        const res = await fetch(`/api/posts/by-slug?username=${encodeURIComponent(username)}&slug=${encodeURIComponent(slug)}`, {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        const data = await res.json().catch(() => ({}));
 
-        if (postError || !postData) {
-          setError('Post not found');
+        if (!res.ok || !data.post) {
+          setError(typeof data.error === 'string' ? data.error : 'Post not found');
           return;
         }
 
-        // Verify username matches - user might be an array from the join
-        const userData = Array.isArray(postData.user) ? postData.user[0] : postData.user;
-        if (userData?.username !== username) {
-          setError('Post not found');
-          return;
-        }
-
-        setPost(postData);
+        setPost(data.post);
       } catch (err) {
         console.error('[post-page]', err);
         setError('Failed to load post');

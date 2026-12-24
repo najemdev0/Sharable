@@ -31,12 +31,14 @@ import { BottomNav } from '@/components/BottomNav';
 type SearchType = 'Posts' | 'Users' | 'Hashtags' | 'Settings' | null;
 
 const SETTINGS_ITEMS = [
-  { label: 'Alerts', description: 'Push alerts', icon: Bell, path: '/settings' },
-  { label: 'Dark Mode', description: 'Use dark theme', icon: Moon, path: '/settings' },
+  { label: 'Account Settings', description: 'Profile, password, and account deletion', icon: SettingsIcon, path: '/settings#account' },
+  { label: 'Privacy & Security', description: 'Private account and blocked users', icon: Lock, path: '/settings#privacy' },
+  { label: 'Notifications', description: 'Likes, comments, reposts, and new followers', icon: Bell, path: '/settings#notifications' },
+  { label: 'Preferences', description: 'Theme and post card display', icon: Moon, path: '/settings#preferences' },
   { label: 'Blocked Users', description: 'Manage blocked accounts', icon: UserX, path: '/settings/blocked' },
   { label: 'Change Password', description: 'Update your password', icon: Lock, path: '/settings/password' },
+  { label: 'Delete Account', description: 'Permanently delete your account', icon: Trash2, path: '/settings/delete-account' },
   { label: 'Log out', description: 'Sign out of your account', icon: LogOut, path: '/settings' },
-  { label: 'Delete Account', description: 'Permanently delete your account', icon: Trash2, path: '/settings' },
 ];
 
 import { Suspense } from 'react';

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSupabaseAdmin, getSupabasePublic } from '@/lib/supabase/server-client';
+import { getSupabaseAdmin } from '@/lib/supabase/server-client';
 import { verifyToken } from '@/lib/auth-utils';
+import { filterVisiblePosts } from '@/lib/server/visibility';
 
 
 export async function GET(req: NextRequest) {
@@ -11,6 +12,7 @@ export async function GET(req: NextRequest) {
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const payload = await verifyToken(token);
     if (!payload?.userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const viewerId = payload.userId as string;
 
     const { searchParams } = new URL(req.url);
     const query = searchParams.get('q');
@@ -44,13 +46,14 @@ export async function GET(req: NextRequest) {
             media_url,
             media_type,
             created_at,
-            user:profiles(id, full_name, username, avatar_url, post_display_mode)
+            user:profiles(id, full_name, username, avatar_url, post_display_mode, is_public)
           `)
           .order('created_at', { ascending: false })
           .limit(10);
 
         if (error) throw error;
-        return NextResponse.json({ posts: posts || [] });
+        const visiblePosts = await filterVisiblePosts(supabaseAdmin, viewerId, posts || []);
+        return NextResponse.json({ posts: visiblePosts });
       }
 
       // Get all random content (users, posts, hashtags)
@@ -68,16 +71,18 @@ export async function GET(req: NextRequest) {
             media_url,
             media_type,
             created_at,
-            user:profiles(id, full_name, username, avatar_url, post_display_mode)
+            user:profiles(id, full_name, username, avatar_url, post_display_mode, is_public)
           `)
           .order('created_at', { ascending: false })
           .limit(5),
       ]);
 
+      const visiblePosts = await filterVisiblePosts(supabaseAdmin, viewerId, postsRes.data || []);
+
       return NextResponse.json({
         users: usersRes.data || [],
-        posts: postsRes.data || [],
-        hashtags: postsRes.data || [],
+        posts: visiblePosts,
+        hashtags: [],
       });
     }
 
@@ -109,15 +114,17 @@ export async function GET(req: NextRequest) {
             media_url,
             media_type,
             created_at,
-            user:profiles(id, full_name, username, avatar_url, post_display_mode)
+            user:profiles(id, full_name, username, avatar_url, post_display_mode, is_public)
           `)
           .ilike('content', searchTerm)
           .order('created_at', { ascending: false })
           .limit(20);
 
+        const visiblePosts = await filterVisiblePosts(supabaseAdmin, viewerId, posts || []);
+
         return NextResponse.json({
           users: users || [],
-          posts: posts || [],
+          posts: visiblePosts,
         });
       }
     }
@@ -131,7 +138,7 @@ export async function GET(req: NextRequest) {
           media_url,
           media_type,
           created_at,
-          user:profiles(id, full_name, username, avatar_url, post_display_mode)
+          user:profiles(id, full_name, username, avatar_url, post_display_mode, is_public)
         `)
         .ilike('content', searchTerm)
         .order('created_at', { ascending: false })
@@ -139,7 +146,8 @@ export async function GET(req: NextRequest) {
 
       if (postsError) throw postsError;
 
-      return NextResponse.json({ posts: posts || [] });
+      const visiblePosts = await filterVisiblePosts(supabaseAdmin, viewerId, posts || []);
+      return NextResponse.json({ posts: visiblePosts });
     }
 
     return NextResponse.json({ users: [], posts: [] });

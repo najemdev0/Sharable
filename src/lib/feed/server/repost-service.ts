@@ -22,17 +22,34 @@ export async function parseJsonBody(request: Request): Promise<Record<string, un
   }
 }
 
+const NOTIFICATION_PREF_COLUMNS: Record<string, string> = {
+  like: 'notify_likes',
+  comment: 'notify_comments',
+  repost: 'notify_reposts',
+  follow: 'notify_followers',
+};
+
 export async function notifyUser(
   admin: SupabaseAdmin,
-  params: { userId: string; actorId: string; type: string; postId: string },
+  params: { userId: string; actorId: string; type: string; postId?: string | null },
 ): Promise<void> {
   if (params.userId === params.actorId) return;
   try {
+    const prefColumn = NOTIFICATION_PREF_COLUMNS[params.type];
+    if (prefColumn) {
+      const { data: preferences } = await admin
+        .from('profiles')
+        .select(prefColumn)
+        .eq('id', params.userId)
+        .maybeSingle();
+      if (preferences && (preferences as unknown as Record<string, unknown>)[prefColumn] === false) return;
+    }
+
     const { error } = await admin.from('notifications').insert({
       user_id: params.userId,
       triggered_by: params.actorId,
       type: params.type,
-      post_id: params.postId,
+      post_id: params.postId ?? null,
       is_read: false,
     });
     if (error) console.error('[feed/notify] notification error:', error);
