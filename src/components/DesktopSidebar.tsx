@@ -6,7 +6,6 @@ import { FormEvent, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { resolveAvatarSrc } from '@/lib/avatar';
 import { Home, Search, PlusSquare, Bell, UserCircle, Settings, Settings2, X, FileText, CircleUser, Hash } from 'lucide-react';
-import { CreateBottomSheet } from './CreateBottomSheet';
 import { ThemeToggle } from './ThemeToggle';
 import { useSearchFilter, type SearchType } from './SearchFilterProvider';
 
@@ -22,7 +21,6 @@ export function DesktopSidebar() {
   const router = useRouter();
   const [unreadCount, setUnreadCount] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
-  const [showCreateSheet, setShowCreateSheet] = useState(false);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [showFilterPills, setShowFilterPills] = useState(false);
@@ -104,8 +102,6 @@ export function DesktopSidebar() {
 
   return (
     <>
-      <CreateBottomSheet isOpen={showCreateSheet} onClose={() => setShowCreateSheet(false)} />
-
       <header className="hidden md:flex fixed left-0 right-0 top-0 z-40 h-20 items-center gap-2 border-b border-border bg-background/95 px-6 backdrop-blur">
         <Link href="/home" aria-label="Home" className={navLinkClass('/home')}>
           <span className={navIconWrapClass('/home')}>
@@ -204,7 +200,7 @@ export function DesktopSidebar() {
         <button
           type="button"
           aria-label="Create"
-          onClick={() => setShowCreateSheet(true)}
+          onClick={() => router.push('/create/post')}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
         >
           <PlusSquare size={21} strokeWidth={1.8} />
