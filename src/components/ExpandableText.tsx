@@ -5,11 +5,8 @@ import { MentionText } from '@/components/MentionText';
 
 const PREVIEW_LENGTH = 115;
 
-export function BioPreview({ text, emptyText }: { text?: string | null; emptyText: string }) {
+export function ExpandableText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
-
-  if (!text) return <span>{emptyText}</span>;
-
   const canExpand = text.length > PREVIEW_LENGTH;
   const visibleText = canExpand && !expanded ? `${text.slice(0, PREVIEW_LENGTH).trimEnd()}…` : text;
 

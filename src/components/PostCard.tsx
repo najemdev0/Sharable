@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { MentionText } from '@/components/MentionText';
+import { ExpandableText } from '@/components/ExpandableText';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { Drawer, DrawerContent } from '@/components/ui/drawer';
 import { usePostDisplay } from '@/components/PostDisplayProvider';
@@ -913,7 +913,7 @@ export function PostCard({
         {/* Content */}
         <div className="mb-3">
           <p className="text-[16px] text-zinc-800 dark:text-zinc-200 leading-normal whitespace-pre-wrap break-words">
-            <MentionText text={content} />
+            <ExpandableText text={content} />
           </p>
         </div>
 
@@ -1112,7 +1112,7 @@ export function PostCard({
                             <MoreVertical size={20} />
                           </button>
                         </div>
-                        <p className="whitespace-pre-wrap break-words text-sm leading-5 text-zinc-800 dark:text-zinc-200">{comment.content}</p>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-5 text-zinc-800 dark:text-zinc-200"><ExpandableText text={comment.content} /></p>
                         <div className="mt-2 flex items-center gap-4">
                           <button type="button" onClick={() => { setReplyingTo({ id: comment.id, name: comment.user.username || comment.user.full_name }); commentInputRef.current?.focus(); }} className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-foreground">
                             <Reply size={16} strokeWidth={1.8} /> Reply
@@ -1131,7 +1131,7 @@ export function PostCard({
                                 <img src={reply.user.avatar_url ? (reply.user.avatar_url.startsWith('http') ? reply.user.avatar_url : `${MEDIA_PROXY_BASE}/avatars/${reply.user.avatar_url}`) : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(reply.user.full_name || 'User')}`} alt={reply.user.full_name} className="h-8 w-8 shrink-0 rounded-full object-cover" />
                                 <div className="min-w-0">
                                   <p className="text-xs font-bold">{reply.user.full_name}</p>
-                                  <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-zinc-700 dark:text-zinc-300">{reply.content}</p>
+                                  <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-zinc-700 dark:text-zinc-300"><ExpandableText text={reply.content} /></p>
                                 </div>
                               </div>
                             ))}

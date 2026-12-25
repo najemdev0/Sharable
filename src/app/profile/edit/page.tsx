@@ -391,12 +391,12 @@ export default function EditProfilePage() {
               <div>
                 <label className="block text-sm font-medium text-zinc-500 dark:text-zinc-400 mb-2 flex justify-between">
                   <span>Bio</span>
-                  <span className={`${bio.length >= 1000 ? 'text-red-500' : 'text-zinc-400'} text-xs`}>{bio.length}/1000</span>
+                  <span className={`${bio.length >= 115 ? 'text-red-500' : 'text-zinc-400'} text-xs`}>{bio.length}/115</span>
                 </label>
                 <textarea
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  maxLength={1000}
+                  maxLength={115}
                   rows={3}
                   className="w-full bg-zinc-100 dark:bg-zinc-900 text-foreground px-4 py-3 rounded-xl border border-black/10 dark:border-white/10 outline-none focus:border-black/30 dark:focus:border-white/30 transition-colors resize-none"
                   placeholder="Tell us about yourself"

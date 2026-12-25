@@ -139,8 +139,8 @@ export async function PATCH(request: Request) {
       }
     } else {
       if ('bio' in body) {
-        if (typeof body.bio !== 'string' || body.bio.length > 1000) {
-          return NextResponse.json({ error: 'Bio must be 1000 characters or fewer' }, { status: 400 });
+        if (typeof body.bio !== 'string' || body.bio.length > 115) {
+          return NextResponse.json({ error: 'Bio must be 115 characters or fewer' }, { status: 400 });
         }
         updates.bio = body.bio;
       }
