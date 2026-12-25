@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { getCachedHomeFeed, setCachedHomeFeed } from '@/lib/feed/client-cache';
 import { resolveAvatarSrc } from '@/lib/avatar';
 import { PostCard } from '@/components/PostCard';
 import { BottomNav } from '@/components/BottomNav';
@@ -84,6 +85,11 @@ export default function HomePage() {
   const observer = useRef<IntersectionObserver | null>(null);
   const visibilityObserver = useRef<IntersectionObserver | null>(null);
   const initialFetchRef = useRef<string | null>(null);
+  const [readyFeedMode, setReadyFeedMode] = useState<'explore' | 'following' | null>(null);
+  const forceRefreshOnLoadRef = useRef(
+    typeof window !== 'undefined' &&
+      (window.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload',
+  );
 
   useEffect(() => {
     const cacheKey = getCacheKey(feedMode);
@@ -99,6 +105,7 @@ export default function HomePage() {
       setUserPostStatus(cachedState.userPostStatus);
       setFollowingIds(cachedState.followingIds);
       setLoading(false);
+      setReadyFeedMode(feedMode);
     }
   }, [feedMode, cache]);
 
@@ -117,6 +124,11 @@ export default function HomePage() {
     };
     cache.setCached(cacheKey, state);
   }, [posts, cursor, hasMore, feedMode, profile, currentUser, currentUserProfile, userPostStatus, followingIds, cache]);
+
+  useEffect(() => {
+    if (!currentUser?.id || readyFeedMode !== feedMode) return;
+    void setCachedHomeFeed(currentUser.id, feedMode, { posts, cursor, hasMore });
+  }, [currentUser, feedMode, readyFeedMode, posts, cursor, hasMore]);
 
   const handleDeletePost = (postId: string) => {
     setPosts(prev => prev.filter(p => p.id !== postId));
@@ -147,7 +159,12 @@ export default function HomePage() {
     return () => visibilityObserver.current?.disconnect();
   }, []);
 
-  const fetchPosts = useCallback(async (currentCursor: string | null, mode: typeof feedMode, isLoadMore: boolean = false) => {
+  const fetchPosts = useCallback(async (
+    currentCursor: string | null,
+    mode: typeof feedMode,
+    isLoadMore: boolean = false,
+    forceRefresh: boolean = false,
+  ) => {
     if (!isLoadMore) setLoading(true);
     else setLoadingMore(true);
 
@@ -201,6 +218,18 @@ export default function HomePage() {
         }
       }
 
+      if (!isLoadMore) {
+        const localFeed = await getCachedHomeFeed(user.id, mode);
+        if (localFeed) {
+          setPosts(localFeed.posts as Post[]);
+          setCursor(localFeed.cursor);
+          setHasMore(localFeed.hasMore);
+          setReadyFeedMode(mode);
+          setLoading(false);
+          if (!forceRefresh) return;
+        }
+      }
+
       // Hybrid feed (explore) and following feed are ranked server-side by the
       // feed algorithm and returned as cursor-paginated pages.
       const params = new URLSearchParams({
@@ -225,6 +254,7 @@ export default function HomePage() {
 
       setCursor(typeof feedPayload.nextCursor === 'string' ? feedPayload.nextCursor : null);
       setHasMore(Boolean(feedPayload.nextCursor));
+      setReadyFeedMode(mode);
     } catch (error) {
       console.error('Error fetching posts:', error);
       toast.error('Failed to load posts');
@@ -237,8 +267,11 @@ export default function HomePage() {
   useEffect(() => {
     if (initialFetchRef.current === feedMode) return;
     initialFetchRef.current = feedMode;
-    fetchPosts(null, feedMode, false);
-  }, [feedMode, fetchPosts]);
+    const forceRefresh = forceRefreshOnLoadRef.current;
+    forceRefreshOnLoadRef.current = false;
+    if (!forceRefresh && cache.getCached<HomePageState>(getCacheKey(feedMode))) return;
+    fetchPosts(null, feedMode, false, forceRefresh);
+  }, [feedMode, fetchPosts, cache]);
 
   const handleLoadMore = useCallback(() => {
     if (!loading && !loadingMore && hasMore && cursor) {
@@ -296,6 +329,7 @@ export default function HomePage() {
               setCursor(null);
               setHasMore(true);
               setPosts([]);
+              setReadyFeedMode(null);
             }
           }} 
         />

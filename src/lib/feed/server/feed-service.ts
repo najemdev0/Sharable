@@ -88,6 +88,7 @@ function inferMediaType(url: string): string {
 export async function getFeedPage(params: FeedPageParams): Promise<FeedPageResult> {
   const { viewerId, mode, pageSize } = params;
   if (!isValidUuid(viewerId)) throw new Error('Invalid viewer id');
+  const algorithmEnabled = process.env.FEED_ALGORITHM_ENABLED === 'true';
 
   const admin = getSupabaseAdmin();
   const config = getFeedConfig();
@@ -97,10 +98,12 @@ export async function getFeedPage(params: FeedPageParams): Promise<FeedPageResul
   const seen = new Set(cursorState.seen);
 
   // Advance any due initial-distribution stages (stages 2/3 at +20/+40 minutes).
-  try {
-    await runPendingInitialDistribution(admin, nowMs, 3);
-  } catch (error) {
-    console.error('[feed] pending distribution advance failed:', error);
+  if (algorithmEnabled) {
+    try {
+      await runPendingInitialDistribution(admin, nowMs, 3);
+    } catch (error) {
+      console.error('[feed] pending distribution advance failed:', error);
+    }
   }
 
   const [followsRes, blocksRes, interestRes, profileCountRes] = await Promise.all([
@@ -110,8 +113,12 @@ export async function getFeedPage(params: FeedPageParams): Promise<FeedPageResul
       .select('blocker_id, blocked_id')
       .or(`blocker_id.eq.${viewerId},blocked_id.eq.${viewerId}`)
       .limit(5000),
-    admin.rpc('feed_user_interest_signals', { p_viewer: viewerId, p_now: nowIso }),
-    admin.from('profiles').select('id', { count: 'exact', head: true }),
+    algorithmEnabled
+      ? admin.rpc('feed_user_interest_signals', { p_viewer: viewerId, p_now: nowIso })
+      : Promise.resolve({ data: [], error: null }),
+    algorithmEnabled
+      ? admin.from('profiles').select('id', { count: 'exact', head: true })
+      : Promise.resolve({ count: 0, error: null }),
   ]);
 
   if (followsRes.error) throw followsRes.error;
@@ -160,8 +167,8 @@ export async function getFeedPage(params: FeedPageParams): Promise<FeedPageResul
         candidates: 0,
         eligible: 0,
         returned: 0,
-        algorithmicRatio: config.hybrid.algorithmicRatio,
-        chronologicalRatio: config.hybrid.chronologicalRatio,
+        algorithmicRatio: algorithmEnabled ? config.hybrid.algorithmicRatio : 0,
+        chronologicalRatio: algorithmEnabled ? config.hybrid.chronologicalRatio : 1,
       },
     };
   }
@@ -225,16 +232,41 @@ export async function getFeedPage(params: FeedPageParams): Promise<FeedPageResul
     initialAuthorCounts: cursorState.authors,
   };
 
-  // 4. Eligibility (privacy + negative feedback) -> ranking -> composition
-  const eligible = selectEligibleCandidates(candidates, ctx);
-  const ranked = rankCandidates(eligible, ctx);
-  const items =
-    mode === 'following'
-      ? composeFollowingPage(ranked, config, pageSize)
-      : composeHybridPage(ranked, eligible, ctx, pageSize);
+  const eligible = algorithmEnabled
+    ? selectEligibleCandidates(candidates, ctx)
+    : candidates
+        .filter((candidate) =>
+          !candidate.isArchived && !candidate.isHidden && !candidate.isBlocked &&
+          (candidate.authorIsPublic || candidate.isSelf || candidate.isFollowingAuthor),
+        )
+        .map((candidate) => ({
+          candidate,
+          source: candidate.isSelf || candidate.isFollowingAuthor ? 'following' as const : 'discovery' as const,
+        }));
+  const sortedEligible = [...eligible].sort((a, b) => {
+    if (b.candidate.createdAtMs !== a.candidate.createdAtMs) return b.candidate.createdAtMs - a.candidate.createdAtMs;
+    return a.candidate.id.localeCompare(b.candidate.id);
+  });
+  const zeroBreakdown = {
+    engagement: 0, boost: 0, freshness: 0, interest: 0, velocity: 0,
+    negativePenalty: 0, exposurePenalty: 0, diversityAdjustment: 0, baseScore: 0, finalScore: 0,
+  };
+  const items = algorithmEnabled
+    ? (() => {
+        const ranked = rankCandidates(eligible, ctx);
+        return mode === 'following'
+          ? composeFollowingPage(ranked, config, pageSize)
+          : composeHybridPage(ranked, eligible, ctx, pageSize);
+      })()
+    : sortedEligible.slice(0, pageSize).map((entry) => ({
+        candidate: entry.candidate,
+        source: entry.source,
+        slot: 'chronological' as const,
+        breakdown: zeroBreakdown,
+      }));
 
   // 5. Record exposures for served posts (daily unique impressions)
-  if (items.length > 0) {
+  if (algorithmEnabled && items.length > 0) {
     const exposedOn = new Date(nowMs).toISOString().slice(0, 10);
     const exposureRows = items.map((item) => ({
       post_id: item.candidate.id,
@@ -300,8 +332,8 @@ export async function getFeedPage(params: FeedPageParams): Promise<FeedPageResul
       candidates: candidates.length,
       eligible: eligible.length,
       returned: posts.length,
-      algorithmicRatio: config.hybrid.algorithmicRatio,
-      chronologicalRatio: config.hybrid.chronologicalRatio,
+      algorithmicRatio: algorithmEnabled ? config.hybrid.algorithmicRatio : 0,
+      chronologicalRatio: algorithmEnabled ? config.hybrid.chronologicalRatio : 1,
     },
   };
 }

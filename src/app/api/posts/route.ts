@@ -83,16 +83,16 @@ export async function POST(request: Request) {
 
     if (error) throw error;
 
-    // Initial 100-point boost + stage 1 distribution (20 unique recipients).
-    // A boost failure must never block publishing.
-    try {
-      await initializePostBoost(supabaseAdmin, {
-        id: data.id,
-        authorId: profileId,
-        createdAt: data.created_at,
-      });
-    } catch (boostError) {
-      console.error('[posts/create] initial boost failed:', boostError);
+    if (process.env.FEED_ALGORITHM_ENABLED === 'true') {
+      try {
+        await initializePostBoost(supabaseAdmin, {
+          id: data.id,
+          authorId: profileId,
+          createdAt: data.created_at,
+        });
+      } catch (boostError) {
+        console.error('[posts/create] initial boost failed:', boostError);
+      }
     }
 
     return NextResponse.json({ success: true, data });
