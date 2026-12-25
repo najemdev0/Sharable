@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
-import { createToken, getAuthenticatedUserId } from '@/lib/auth-utils';
+import { getAuthenticatedUserId } from '@/lib/auth-utils';
 import { getSupabaseAdmin } from '@/lib/supabase/server-client';
 import {
   NOTIFICATION_PREF_COLUMNS,
   SETTINGS_PROFILE_COLUMNS,
   loadSettingsProfile,
   mapProfileToSettings,
-  normalizeUsername,
   validateFullName,
   type NotificationPrefKey,
   type SettingsProfile,
@@ -50,8 +49,11 @@ export async function PATCH(request: Request) {
     const profile = await loadSettingsProfile(profileId);
     if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
 
+    if ('username' in body) {
+      return NextResponse.json({ error: 'Username cannot be changed after account creation' }, { status: 400 });
+    }
+
     const updates: Record<string, unknown> = {};
-    let nextUsername: string | null = null;
 
     if ('fullName' in body) {
       const result = validateFullName(body.fullName);
@@ -59,25 +61,6 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: 'error' in result ? result.error : 'Invalid full name' }, { status: 400 });
       }
       updates.full_name = result.value;
-    }
-
-    if ('username' in body) {
-      const result = normalizeUsername(body.username);
-      if (!result.ok) {
-        return NextResponse.json({ error: 'error' in result ? result.error : 'Invalid username' }, { status: 400 });
-      }
-      if (result.value !== profile.username) {
-        const { data: existing, error: existingError } = await admin
-          .from('profiles')
-          .select('id')
-          .eq('username', result.value)
-          .neq('id', profile.id)
-          .maybeSingle();
-        if (existingError) throw existingError;
-        if (existing) return NextResponse.json({ error: 'That username is already taken' }, { status: 409 });
-        nextUsername = result.value;
-        updates.username = result.value;
-      }
     }
 
     if ('isPublic' in body) {
@@ -106,20 +89,6 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'No valid settings provided' }, { status: 400 });
     }
 
-    if (nextUsername && profile.user_id) {
-      const { error: authError } = await admin.auth.admin.updateUserById(profile.user_id, {
-        email: `${nextUsername}@sharable.com`,
-        email_confirm: true,
-      });
-      if (authError) {
-        console.error('[settings] auth email update error:', authError.message);
-        return NextResponse.json(
-          { error: 'That username is not available. Please try another.' },
-          { status: 409 }
-        );
-      }
-    }
-
     const { data: updated, error: updateError } = await admin
       .from('profiles')
       .update(updates)
@@ -128,31 +97,12 @@ export async function PATCH(request: Request) {
       .single();
 
     if (updateError || !updated) {
-      if (nextUsername && profile.user_id) {
-        await admin.auth.admin.updateUserById(profile.user_id, {
-          email: `${profile.username}@sharable.com`,
-          email_confirm: true,
-        });
-      }
       throw updateError ?? new Error('Failed to update profile');
     }
 
-    const response = NextResponse.json({
+    return NextResponse.json({
       settings: mapProfileToSettings(updated as SettingsProfile),
     });
-
-    if (nextUsername) {
-      const token = await createToken({ userId: profile.id, username: nextUsername });
-      response.cookies.set('sb-auth-token', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 60 * 60 * 24 * 30,
-        path: '/',
-      });
-    }
-
-    return response;
   } catch (error: any) {
     console.error('[settings] save error:', error);
     return NextResponse.json({ error: 'Failed to save settings. Please try again.' }, { status: 500 });

@@ -159,7 +159,7 @@ export default function SettingsClient({ initialSettings, avatarUrl, appVersion 
   );
 
   const handleSaveProfile = useCallback(
-    (payload: { fullName?: string; username?: string }) =>
+    (payload: { fullName?: string }) =>
       saveSettings(payload, 'profile', 'Profile updated'),
     [saveSettings]
   );

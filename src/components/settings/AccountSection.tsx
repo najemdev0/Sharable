@@ -10,7 +10,7 @@ interface AccountSectionProps {
   username: string;
   avatarUrl: string;
   saving: boolean;
-  onSaveProfile: (payload: { fullName?: string; username?: string }) => Promise<{ ok: boolean; error?: string }>;
+  onSaveProfile: (payload: { fullName?: string }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 function resolveAvatarUrl(avatarUrl: string) {
@@ -21,19 +21,14 @@ function resolveAvatarUrl(avatarUrl: string) {
 
 export function AccountSection({ fullName, username, avatarUrl, saving, onSaveProfile }: AccountSectionProps) {
   const [name, setName] = useState(fullName);
-  const [handle, setHandle] = useState(username);
   const [error, setError] = useState('');
 
   useEffect(() => {
     setName(fullName);
-    setHandle(username);
-  }, [fullName, username]);
+  }, [fullName]);
 
-  const normalizedHandle = handle.trim().toLowerCase().replace(/^@+/, '');
   const nameChanged = name.trim().replace(/\s+/g, ' ') !== fullName;
-  const handleChanged = normalizedHandle !== username;
-  const dirty = nameChanged || handleChanged;
-  const handleValid = /^[a-z0-9_]{3,15}$/.test(normalizedHandle);
+  const dirty = nameChanged;
   const nameValid = name.trim().length > 0 && name.trim().length <= 50;
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -44,14 +39,8 @@ export function AccountSection({ fullName, username, avatarUrl, saving, onSavePr
       setError('Enter a full name between 1 and 50 characters.');
       return;
     }
-    if (!handleValid) {
-      setError('Username must be 3–15 characters and use only letters, numbers, and underscores.');
-      return;
-    }
-
-    const payload: { fullName?: string; username?: string } = {};
+    const payload: { fullName?: string } = {};
     if (nameChanged) payload.fullName = name.trim();
-    if (handleChanged) payload.username = normalizedHandle;
     if (Object.keys(payload).length === 0) return;
 
     const result = await onSaveProfile(payload);
@@ -121,23 +110,16 @@ export function AccountSection({ fullName, username, avatarUrl, saving, onSavePr
                 id="settings-username"
                 name="username"
                 type="text"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
                 spellCheck={false}
-                maxLength={15}
-                value={handle}
-                onChange={(event) => {
-                  setHandle(event.target.value);
-                  if (error) setError('');
-                }}
-                className={`${inputClass} pl-9`}
-                placeholder="username"
+                value={username}
+                readOnly
+                aria-readonly="true"
+                className={`${inputClass} cursor-not-allowed pl-9 opacity-80`}
                 aria-describedby="settings-username-hint"
               />
             </div>
             <p id="settings-username-hint" className="text-xs leading-relaxed text-muted-foreground">
-              You sign in with your username. 3–15 characters: letters, numbers, and underscores.
+              Usernames are permanent and cannot be changed. You sign in with this username.
             </p>
           </div>
 

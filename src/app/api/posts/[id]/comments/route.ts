@@ -143,13 +143,33 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const validation = validateCommentContent(body.content, config.antiAbuse.commentMaxLength);
     if (!validation.ok) return jsonError(validation.error, 400);
 
+    let parentCommentId: string | null = null;
+    if (body.parentCommentId !== undefined && body.parentCommentId !== null) {
+      if (typeof body.parentCommentId !== 'string' || !isValidUuid(body.parentCommentId)) {
+        return jsonError('Invalid parent comment', 400);
+      }
+      parentCommentId = body.parentCommentId;
+    }
+
     const admin = getSupabaseAdmin();
     const access = await loadAccessiblePost(admin, postId, viewerId);
     if (!access.ok) return jsonError(access.error, access.status);
 
+    if (parentCommentId) {
+      const { data: parent, error: parentError } = await admin
+        .from('comments')
+        .select('id')
+        .eq('id', parentCommentId)
+        .eq('post_id', postId)
+        .eq('is_deleted', false)
+        .maybeSingle();
+      if (parentError) throw parentError;
+      if (!parent) return jsonError('Parent comment not found', 404);
+    }
+
     const { data: inserted, error } = await admin
       .from('comments')
-      .insert({ post_id: postId, author_id: viewerId, content: validation.content })
+      .insert({ post_id: postId, author_id: viewerId, content: validation.content, parent_comment_id: parentCommentId })
       .select('id, content, created_at, author_id, parent_comment_id, likes_count')
       .single();
     if (error) throw error;

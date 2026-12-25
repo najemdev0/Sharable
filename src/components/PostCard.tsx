@@ -638,13 +638,23 @@ export function PostCard({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ content: newComment }),
+        body: JSON.stringify({ content: newComment, parentCommentId: replyingTo?.id ?? null }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || 'Failed to post comment');
 
-      setComments([payload.data, ...comments]);
+      if (replyingTo) {
+        setComments((previous) => previous.map((comment) =>
+          comment.id === replyingTo.id
+            ? { ...comment, replies: [...(comment.replies || []), payload.data] }
+            : comment,
+        ));
+        setExpandedReplies((previous) => new Set(previous).add(replyingTo.id));
+      } else {
+        setComments((previous) => [payload.data, ...previous]);
+      }
       setNewComment('');
+      setReplyingTo(null);
       setCommentsCount(commentsCount + 1);
       toast.success('Comment posted!');
     } catch (error) {
@@ -1089,200 +1099,137 @@ export function PostCard({
             </Drawer>
 
       <Drawer open={showComments} onOpenChange={setShowComments}>
-        <DrawerContent className="bg-white dark:bg-zinc-950 border-black/10 dark:border-white/10 p-0 max-h-[90vh]">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-black/5 dark:border-white/5">
-            <h2 className="text-base font-bold">Comments</h2>
-            <button
-              type="button"
-              onClick={() => setShowComments(false)}
-              aria-label="Close comments"
-              className="p-2 rounded-full text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10"
-            >
-              <X size={20} />
-            </button>
-          </div>
-          <div className="border-t border-black/5 dark:border-white/5 bg-white dark:bg-zinc-950">
-          <div className="max-h-[60vh] overflow-y-auto">
-            {loadingComments ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader centered={true} />
+        <DrawerContent className="z-[100] h-[88dvh] max-h-[90dvh] rounded-t-[24px] border-black/10 bg-white p-0 pb-[env(safe-area-inset-bottom)] dark:border-white/10 dark:bg-zinc-950">
+          <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+            <div className="flex shrink-0 items-center justify-between border-b border-black/5 px-4 py-2.5 dark:border-white/5">
+              <div className="flex items-center gap-1">
+                <button onClick={handleLike} aria-label={liked ? 'Unlike post' : 'Like post'} className={`flex items-center gap-1.5 rounded-full p-2 transition-colors ${liked ? 'text-red-500' : 'text-zinc-500 dark:text-zinc-400'}`}>
+                  <Heart className={`h-6 w-6 ${liked ? 'fill-current' : ''}`} strokeWidth={1.5} />
+                  <span className="text-sm font-medium">{likesCount}</span>
+                </button>
+                <button onClick={() => document.getElementById(`comments-list-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} aria-label="View comments" className="flex items-center gap-1.5 rounded-full p-2 text-zinc-500 dark:text-zinc-400">
+                  <MessageCircle className="h-6 w-6" strokeWidth={1.5} />
+                  <span className="text-sm font-medium">{commentsCount}</span>
+                </button>
+                <button onClick={handleSharePost} aria-label="Share post" className="rounded-full p-2 text-zinc-500 dark:text-zinc-400">
+                  <Share2 className="h-6 w-6" strokeWidth={1.5} />
+                </button>
               </div>
-            ) : comments.length > 0 ? (
-              comments.map((comment) => {
-                const hasVoted = votedComments.has(comment.id);
-                return (
-                  <div key={comment.id} className="border-b border-black/5 dark:border-white/5 p-4">
-                    <div className="flex gap-3">
-                      <div className="shrink-0">
-                        <div className="w-8 h-8 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center">
-                          <img 
-                            src={comment.user.avatar_url ? `${MEDIA_PROXY_BASE}/avatars/${comment.user.avatar_url}` : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(comment.user.full_name || 'User')}`}
-                            alt={comment.user.full_name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="font-bold text-sm">{comment.user.full_name}</span>
-                          <span className="text-zinc-400 text-xs">@{comment.user.username}</span>
-                          <span className="text-zinc-400 text-xs">{formatTime(comment.created_at)}</span>
-                        </div>
-                        <p className="text-sm text-zinc-800 dark:text-zinc-200 break-words">{comment.content}</p>
-                        {comment.replies && comment.replies.length > 0 && (
-                          <button
-                            onClick={() => {
-                              const newExpanded = new Set(expandedReplies);
-                              if (newExpanded.has(comment.id)) {
-                                newExpanded.delete(comment.id);
-                              } else {
-                                newExpanded.add(comment.id);
-                              }
-                              setExpandedReplies(newExpanded);
-                            }}
-                            className="text-xs text-blue-500 hover:underline mt-2"
-                          >
-                            {expandedReplies.has(comment.id) ? 'Hide' : 'Show'} {comment.replies.length} {comment.replies.length === 1 ? 'reply' : 'replies'}
+              <div className="flex items-center gap-1">
+                <button onClick={() => setShowRepostConfirm(true)} aria-label="Repost" className={`flex items-center gap-1.5 rounded-full p-2 ${reposted ? 'text-green-500' : 'text-zinc-500 dark:text-zinc-400'}`}>
+                  <Repeat className="h-6 w-6" strokeWidth={1.5} />
+                  <span className="text-sm font-medium">{repostsCount}</span>
+                </button>
+                <button onClick={handleSavePost} aria-label={isSaved ? 'Unsave post' : 'Save post'} className={`rounded-full p-2 ${isSaved ? 'text-yellow-500' : 'text-zinc-500 dark:text-zinc-400'}`}>
+                  <Bookmark className={`h-6 w-6 ${isSaved ? 'fill-current' : ''}`} strokeWidth={1.5} />
+                </button>
+              </div>
+            </div>
+
+            <div className="shrink-0 border-b border-black/5 px-4 py-3 dark:border-white/5">
+              <h2 className="text-base font-bold">Comments</h2>
+            </div>
+
+            <div id={`comments-list-${id}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {loadingComments ? (
+                <div className="flex items-center justify-center py-10"><Loader centered /></div>
+              ) : comments.length > 0 ? (
+                comments.map((comment) => {
+                  const hasVoted = votedComments.has(comment.id);
+                  const avatarSrc = comment.user.avatar_url
+                    ? (comment.user.avatar_url.startsWith('http') ? comment.user.avatar_url : `${MEDIA_PROXY_BASE}/avatars/${comment.user.avatar_url}`)
+                    : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(comment.user.full_name || 'User')}`;
+                  return (
+                    <div key={comment.id} className="flex gap-3 border-b border-black/5 px-4 py-4 dark:border-white/5">
+                      <img src={avatarSrc} alt={comment.user.full_name} className="h-10 w-10 shrink-0 rounded-full bg-zinc-100 object-cover dark:bg-zinc-900" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-sm font-bold">{comment.user.full_name}</span>
+                          <button type="button" onClick={() => setSelectedCommentMenu(comment.id)} aria-label={`Options for ${comment.user.full_name}'s comment`} className="-mr-2 -mt-1 rounded-full p-2 text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10">
+                            <MoreVertical size={20} />
                           </button>
-                        )}
-                        {expandedReplies.has(comment.id) && comment.replies && (
-                          <div className="mt-3 space-y-3 pl-3 border-l border-zinc-200 dark:border-zinc-800">
+                        </div>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-5 text-zinc-800 dark:text-zinc-200">{comment.content}</p>
+                        <div className="mt-2 flex items-center gap-4">
+                          <button type="button" onClick={() => { setReplyingTo({ id: comment.id, name: comment.user.username || comment.user.full_name }); commentInputRef.current?.focus(); }} className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-foreground">
+                            <CornerRightDown size={16} strokeWidth={1.8} /> Reply
+                          </button>
+                          <button type="button" onClick={() => handleVoteComment(comment.id)} aria-label={hasVoted ? 'Remove comment like' : 'Like comment'} className={`inline-flex items-center gap-1 text-xs ${hasVoted ? 'text-red-500' : 'text-zinc-500 hover:text-red-500'}`}>
+                            <Heart className={`h-4 w-4 ${hasVoted ? 'fill-current' : ''}`} strokeWidth={1.5} />
+                            {comment.votes_count ? <span>{comment.votes_count}</span> : null}
+                          </button>
+                          {comment.replies && comment.replies.length > 0 && (
+                            <button type="button" onClick={() => setExpandedReplies((previous) => { const next = new Set(previous); next.has(comment.id) ? next.delete(comment.id) : next.add(comment.id); return next; })} className="text-xs font-semibold text-blue-500">
+                              {expandedReplies.has(comment.id) ? 'Hide' : 'View'} {comment.replies.length} {comment.replies.length === 1 ? 'reply' : 'replies'}
+                            </button>
+                          )}
+                        </div>
+
+                        {expandedReplies.has(comment.id) && comment.replies && comment.replies.length > 0 && (
+                          <div className="mt-3 space-y-3 border-l border-zinc-200 pl-3 dark:border-zinc-800">
                             {comment.replies.map((reply) => (
                               <div key={reply.id} className="flex gap-2">
-                                <div className="shrink-0">
-                                  <div className="w-6 h-6 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center">
-                                    <img 
-                                      src={reply.user.avatar_url ? `${MEDIA_PROXY_BASE}/avatars/${reply.user.avatar_url}` : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(reply.user.full_name || 'User')}`}
-                                      alt={reply.user.full_name}
-                                      className="w-full h-full object-cover"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-1 mb-1">
-                                    <span className="font-bold text-xs">{reply.user.full_name}</span>
-                                    <span className="text-zinc-400 text-xs">@{reply.user.username}</span>
-                                    <span className="text-zinc-400 text-xs">{formatTime(reply.created_at)}</span>
-                                  </div>
-                                  <p className="text-xs text-zinc-800 dark:text-zinc-200 break-words">{reply.content}</p>
+                                <img src={reply.user.avatar_url ? (reply.user.avatar_url.startsWith('http') ? reply.user.avatar_url : `${MEDIA_PROXY_BASE}/avatars/${reply.user.avatar_url}`) : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(reply.user.full_name || 'User')}`} alt={reply.user.full_name} className="h-8 w-8 shrink-0 rounded-full object-cover" />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold">{reply.user.full_name}</p>
+                                  <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-zinc-700 dark:text-zinc-300">{reply.content}</p>
                                 </div>
                               </div>
                             ))}
                           </div>
                         )}
-                      </div>
-                      <div className="ml-auto">
-                        <button
-                          onClick={() => handleVoteComment(comment.id)}
-                          className={`flex items-center text-sm transition-colors ${hasVoted ? 'text-red-500' : 'text-zinc-500 hover:text-red-500'}`}
-                        >
-                          <Heart className={`w-4 h-4 ${hasVoted ? 'fill-current' : ''}`} strokeWidth={1.5} />
-                        </button>
+
+                        {deletingCommentId === comment.id && (
+                          <div className="mt-3 flex gap-2">
+                            <button onClick={() => setDeletingCommentId(null)} className="rounded-lg bg-muted px-3 py-1.5 text-xs">Cancel</button>
+                            <button onClick={() => handleDeleteComment(comment.id)} className="rounded-lg bg-red-500 px-3 py-1.5 text-xs text-white">Confirm delete</button>
+                          </div>
+                        )}
                       </div>
                     </div>
-                    {deletingCommentId === comment.id && (
-                      <div className="mt-2 flex gap-2">
-                        <button
-                          onClick={() => setDeletingCommentId(null)}
-                          className="text-xs px-2 py-1 bg-zinc-200 dark:bg-zinc-800 rounded hover:bg-zinc-300 dark:hover:bg-zinc-700"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          onClick={() => handleDeleteComment(comment.id)}
-                          className="text-xs px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
-                        >
-                          Confirm Delete
-                        </button>
-                      </div>
-                    )}
-                    {currentUserId === comment.user_id && !deletingCommentId && (
-                      <button
-                        onClick={() => setDeletingCommentId(comment.id)}
-                        className="text-xs text-red-500 hover:underline mt-2"
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </div>
-                );
-              })
-            ) : (
-              <div className="flex flex-col items-center gap-2 py-10 text-zinc-500">
-                <div className="w-12 h-12 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center">
-                  <MessageCircle className="w-6 h-6 text-zinc-400" strokeWidth={1.5} />
+                  );
+                })
+              ) : (
+                <div className="flex flex-col items-center gap-2 py-12 text-zinc-500">
+                  <MessageCircle className="h-8 w-8 text-zinc-400" strokeWidth={1.5} />
+                  <p className="text-sm font-semibold">No comments yet</p>
+                  <p className="text-xs text-zinc-400">Be the first to share your thoughts!</p>
                 </div>
-                <p className="text-sm font-semibold text-zinc-500">No comments yet</p>
-                <p className="text-xs text-zinc-400">Be the first to share your thoughts!</p>
-              </div>
-            )}
-            {comments.length > 0 && (
-              <div className="flex items-center gap-2 py-4 px-2 justify-center">
-                <MessageCircle className="w-4 h-4 text-zinc-400" strokeWidth={1.5} />
-                <span className="text-xs text-zinc-400 font-medium">Join the conversation — add your comment below</span>
-              </div>
-            )}
-            <div ref={commentsEndRef} />
-          </div>
-
-          {/* Comment input */}
-          <div className="border-t border-black/5 dark:border-white/5 p-4 bg-zinc-50 dark:bg-zinc-900">
-            <div className="flex gap-3">
-              <div className="shrink-0">
-                <div className="w-8 h-8 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center">
-                  {currentUserProfile?.avatar_url && (
-                    <img 
-                      src={currentUserProfile.avatar_url.startsWith('http') ? currentUserProfile.avatar_url : `${MEDIA_PROXY_BASE}/avatars/${currentUserProfile.avatar_url}`}
-                      alt={currentUserProfile.full_name}
-                      className="w-full h-full object-cover"
-                    />
-                  )}
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col gap-2">
-                <textarea
-                  ref={commentInputRef}
-                  value={newComment}
-                  onChange={handleCommentChange}
-                  placeholder="Add a comment..."
-                  className="w-full bg-white dark:bg-zinc-800 border border-black/10 dark:border-white/10 rounded-2xl px-4 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  rows={1}
-                />
-                {showMentions && mentionResults.length > 0 && (
-                  <div className="bg-white dark:bg-zinc-800 border border-black/10 dark:border-white/10 rounded-2xl overflow-hidden">
-                    {mentionResults.map((result) => (
-                      <button
-                        key={result.username}
-                        onClick={() => selectMention(result.username)}
-                        className="w-full flex items-center gap-2 px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-left"
-                      >
-                        <div className="w-6 h-6 rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center shrink-0">
-                          {result.avatar_url && (
-                            <img 
-                              src={`${MEDIA_PROXY_BASE}/avatars/${result.avatar_url}`}
-                              alt={result.full_name}
-                              className="w-full h-full object-cover"
-                            />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold">{result.full_name}</p>
-                          <p className="text-xs text-zinc-500">@{result.username}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <button
-                  onClick={handleSubmitComment}
-                  disabled={submittingComment || !newComment.trim()}
-                  className="self-end px-4 py-2 bg-blue-500 text-white rounded-full text-sm font-bold hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                >
-                  {submittingComment ? <Loader centered={false} className="text-current" /> : <Send size={16} />}
-                </button>
-              </div>
+              )}
+              <div ref={commentsEndRef} />
             </div>
-          </div>
+
+            <div className="shrink-0 border-t border-black/5 bg-white px-4 pt-3 dark:border-white/5 dark:bg-zinc-950">
+              {replyingTo && (
+                <div className="mb-2 flex items-center justify-between text-xs text-zinc-500">
+                  <span>Replying to <strong>{replyingTo.name}</strong></span>
+                  <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply" className="rounded-full p-1 hover:bg-black/5 dark:hover:bg-white/10"><X size={16} /></button>
+                </div>
+              )}
+              <div className="flex items-center gap-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+                {currentUserProfile?.avatar_url ? (
+                  <img src={currentUserProfile.avatar_url.startsWith('http') ? currentUserProfile.avatar_url : `${MEDIA_PROXY_BASE}/avatars/${currentUserProfile.avatar_url}`} alt={currentUserProfile.full_name} className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-500 dark:bg-zinc-900">{currentUserProfile?.full_name?.slice(0, 1) || 'U'}</div>
+                )}
+                <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-black/10 bg-zinc-50 py-1.5 pl-4 pr-1.5 dark:border-white/10 dark:bg-zinc-900">
+                  <textarea ref={commentInputRef} value={newComment} onChange={handleCommentChange} placeholder={replyingTo ? `Reply to ${replyingTo.name}...` : 'Add a comment...'} className="max-h-24 min-h-8 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none placeholder:text-zinc-400" rows={1} />
+                  <button type="button" onClick={handleSubmitComment} disabled={submittingComment || !newComment.trim()} aria-label={replyingTo ? 'Send reply' : 'Send comment'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-500 text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50">
+                    {submittingComment ? <Loader centered={false} className="text-current" /> : <Send size={24} strokeWidth={2} />}
+                  </button>
+                </div>
+              </div>
+              {showMentions && mentionResults.length > 0 && (
+                <div className="mb-3 max-h-40 overflow-y-auto rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-zinc-900">
+                  {mentionResults.map((result) => (
+                    <button key={result.username} onClick={() => selectMention(result.username)} className="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                      <div className="h-7 w-7 overflow-hidden rounded-full bg-muted">{result.avatar_url ? <img src={`${MEDIA_PROXY_BASE}/avatars/${result.avatar_url}`} alt="" className="h-full w-full object-cover" /> : null}</div>
+                      <span className="min-w-0"><span className="block truncate text-sm font-bold">{result.full_name}</span><span className="block text-xs text-zinc-500">@{result.username}</span></span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </DrawerContent>
       </Drawer>
@@ -1322,14 +1269,14 @@ export function PostCard({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="fixed inset-0 z-[70] bg-black/20 dark:bg-black/40 backdrop-blur-sm"
+                  className="fixed inset-0 z-[110] bg-black/20 dark:bg-black/40 backdrop-blur-sm"
                   onClick={() => setSelectedCommentMenu(null)}
                 />
                 <motion.div
                   initial={{ opacity: 0, y: 100 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 100 }}
-                  className="fixed bottom-0 left-0 right-0 z-[80] max-w-xl mx-auto bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom,16px)]"
+                  className="fixed bottom-0 left-0 right-0 z-[120] max-w-xl mx-auto bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl overflow-hidden pb-[env(safe-area-inset-bottom,16px)]"
                 >
                   <div className="w-12 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full mx-auto mt-3 mb-2" />
                   <div className="px-2 py-2">
