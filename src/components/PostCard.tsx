@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Heart, MessageCircle, Share2, MoreVertical, Trash2, Bookmark, Copy, Repeat, CornerRightDown, Settings2, Play, Send, X, EyeOff, Flag, UserX } from 'lucide-react';
+import { Heart, MessageCircle, Share2, MoreVertical, Trash2, Bookmark, Copy, Repeat, Reply, Settings2, Play, Send, X, EyeOff, Flag, UserX } from 'lucide-react';
 import { Loader } from '@/components/ui/loader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
@@ -317,7 +317,6 @@ export function PostCard({
       const [mentionResults, setMentionResults] = useState<any[]>([]);
       const [showMentions, setShowMentions] = useState(false);
         const [viewportHeight, setViewportHeight] = useState<number | null>(null);
-        const [votedComments, setVotedComments] = useState<Set<string>>(new Set());
         const [showCommentMenu, setShowCommentMenu] = useState<string | null>(null);
         const commentsEndRef = useRef<HTMLDivElement>(null);
 
@@ -685,41 +684,6 @@ export function PostCard({
       setDeletingCommentId(null);
     } catch (error) {
       toast.error('Failed to delete comment');
-    }
-  };
-
-  const handleVoteComment = async (commentId: string) => {
-    if (!currentUserId) {
-      toast.error('Please login to vote');
-      return;
-    }
-
-    const hasVoted = votedComments.has(commentId);
-    const newVoted = new Set(votedComments);
-
-    if (hasVoted) {
-      newVoted.delete(commentId);
-    } else {
-      newVoted.add(commentId);
-    }
-
-    setVotedComments(newVoted);
-
-    try {
-      if (hasVoted) {
-        await supabase
-          .from('comment_votes')
-          .delete()
-          .eq('user_id', currentUserId)
-          .eq('comment_id', commentId);
-      } else {
-        await supabase
-          .from('comment_votes')
-          .insert({ user_id: currentUserId, comment_id: commentId });
-      }
-    } catch (error) {
-      setVotedComments(votedComments);
-      toast.error('Failed to vote');
     }
   };
 
@@ -1099,7 +1063,7 @@ export function PostCard({
             </Drawer>
 
       <Drawer open={showComments} onOpenChange={setShowComments}>
-        <DrawerContent className="z-[100] h-[88dvh] max-h-[90dvh] rounded-t-[24px] border-black/10 bg-white p-0 pb-[env(safe-area-inset-bottom)] dark:border-white/10 dark:bg-zinc-950">
+        <DrawerContent className="z-[100] h-dvh max-h-dvh rounded-t-[24px] border-black/10 bg-white p-0 pb-[env(safe-area-inset-bottom)] data-[vaul-drawer-direction=bottom]:mt-0 data-[vaul-drawer-direction=bottom]:max-h-dvh data-[vaul-drawer-direction=bottom]:rounded-t-[24px] dark:border-white/10 dark:bg-zinc-950">
           <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
             <div className="flex shrink-0 items-center justify-between border-b border-black/5 px-4 py-2.5 dark:border-white/5">
               <div className="flex items-center gap-1">
@@ -1135,7 +1099,6 @@ export function PostCard({
                 <div className="flex items-center justify-center py-10"><Loader centered /></div>
               ) : comments.length > 0 ? (
                 comments.map((comment) => {
-                  const hasVoted = votedComments.has(comment.id);
                   const avatarSrc = comment.user.avatar_url
                     ? (comment.user.avatar_url.startsWith('http') ? comment.user.avatar_url : `${MEDIA_PROXY_BASE}/avatars/${comment.user.avatar_url}`)
                     : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(comment.user.full_name || 'User')}`;
@@ -1152,11 +1115,7 @@ export function PostCard({
                         <p className="whitespace-pre-wrap break-words text-sm leading-5 text-zinc-800 dark:text-zinc-200">{comment.content}</p>
                         <div className="mt-2 flex items-center gap-4">
                           <button type="button" onClick={() => { setReplyingTo({ id: comment.id, name: comment.user.username || comment.user.full_name }); commentInputRef.current?.focus(); }} className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-foreground">
-                            <CornerRightDown size={16} strokeWidth={1.8} /> Reply
-                          </button>
-                          <button type="button" onClick={() => handleVoteComment(comment.id)} aria-label={hasVoted ? 'Remove comment like' : 'Like comment'} className={`inline-flex items-center gap-1 text-xs ${hasVoted ? 'text-red-500' : 'text-zinc-500 hover:text-red-500'}`}>
-                            <Heart className={`h-4 w-4 ${hasVoted ? 'fill-current' : ''}`} strokeWidth={1.5} />
-                            {comment.votes_count ? <span>{comment.votes_count}</span> : null}
+                            <Reply size={16} strokeWidth={1.8} /> Reply
                           </button>
                           {comment.replies && comment.replies.length > 0 && (
                             <button type="button" onClick={() => setExpandedReplies((previous) => { const next = new Set(previous); next.has(comment.id) ? next.delete(comment.id) : next.add(comment.id); return next; })} className="text-xs font-semibold text-blue-500">
@@ -1212,12 +1171,12 @@ export function PostCard({
                 ) : (
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-500 dark:bg-zinc-900">{currentUserProfile?.full_name?.slice(0, 1) || 'U'}</div>
                 )}
-                <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-black/10 bg-zinc-50 py-1.5 pl-4 pr-1.5 dark:border-white/10 dark:bg-zinc-900">
+                <div className="flex min-w-0 flex-1 items-center rounded-full border border-black/10 bg-zinc-50 px-4 py-1.5 dark:border-white/10 dark:bg-zinc-900">
                   <textarea ref={commentInputRef} value={newComment} onChange={handleCommentChange} placeholder={replyingTo ? `Reply to ${replyingTo.name}...` : 'Add a comment...'} className="max-h-24 min-h-8 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none placeholder:text-zinc-400" rows={1} />
-                  <button type="button" onClick={handleSubmitComment} disabled={submittingComment || !newComment.trim()} aria-label={replyingTo ? 'Send reply' : 'Send comment'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-500 text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50">
-                    {submittingComment ? <Loader centered={false} className="text-current" /> : <Send size={24} strokeWidth={2} />}
-                  </button>
                 </div>
+                <button type="button" onClick={handleSubmitComment} disabled={submittingComment || !newComment.trim()} aria-label={replyingTo ? 'Send reply' : 'Send comment'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-zinc-200">
+                  {submittingComment ? <Loader centered={false} className="text-current" /> : <Send size={24} strokeWidth={2} />}
+                </button>
               </div>
               {showMentions && mentionResults.length > 0 && (
                 <div className="mb-3 max-h-40 overflow-y-auto rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-zinc-900">

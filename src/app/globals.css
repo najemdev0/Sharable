@@ -158,6 +158,14 @@
   html {
     color-scheme: light;
     overflow-x: hidden;
+    background-color: #ffffff;
+  }
+  body {
+    background-color: #ffffff;
+  }
+  html.dark,
+  html.dark body {
+    background-color: #000000;
   }
   html.dark {
     color-scheme: dark;
