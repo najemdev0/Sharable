@@ -269,7 +269,9 @@ export default function HomePage() {
     initialFetchRef.current = feedMode;
     const forceRefresh = forceRefreshOnLoadRef.current;
     forceRefreshOnLoadRef.current = false;
-    if (!forceRefresh && cache.getCached<HomePageState>(getCacheKey(feedMode))) return;
+    const cachedState = cache.getCached<HomePageState>(getCacheKey(feedMode));
+    const hasLoadedCachedFeed = Boolean(cachedState && (cachedState.posts.length > 0 || !cachedState.hasMore));
+    if (!forceRefresh && hasLoadedCachedFeed) return;
     fetchPosts(null, feedMode, false, forceRefresh);
   }, [feedMode, fetchPosts, cache]);
 
@@ -382,6 +384,14 @@ export default function HomePage() {
                 isFollower={post.user_id ? followingIds.has(post.user_id) : false}
                 currentUserId={currentUser?.id ?? null}
                 currentUserProfile={currentUserProfile}
+                onFollowChange={(userId, isFollowing) => {
+                  setFollowingIds((previous) => {
+                    const next = new Set(previous);
+                    if (isFollowing) next.add(userId);
+                    else next.delete(userId);
+                    return next;
+                  });
+                }}
                 initialLiked={userPostStatus.liked.has(post.id)}
                 initialReposted={userPostStatus.reposted.has(post.id)}
                 initialSaved={userPostStatus.saved.has(post.id)}

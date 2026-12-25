@@ -57,6 +57,7 @@ interface PostCardProps {
   created_at?: string;
   onDelete?: (postId: string) => void;
   onHide?: (postId: string) => void;
+  onFollowChange?: (userId: string, isFollowing: boolean) => void;
   avatarSize?: number;
   isNested?: boolean;
   community?: { id: string; name: string };
@@ -228,8 +229,10 @@ export function PostCard({
   views_count: initialViews = 0,
   reposted_id,
   original_post,
+  created_at,
   onDelete,
   onHide,
+  onFollowChange,
   avatarSize = 40,
   isNested = false,
   isFollower = false,
@@ -277,6 +280,8 @@ export function PostCard({
   const hasMedia = displayMediaUrls.length > 0 && displayMediaUrls[0] !== null && displayMediaUrls[0] !== '';
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(propCurrentUserId ?? null);
+  const [isFollowing, setIsFollowing] = useState(isFollower);
+  const [updatingFollow, setUpdatingFollow] = useState(false);
   const [liked, setLiked] = useState(initialLiked);
   const [liking, setLiking] = useState(false);
   const [likesCount, setLikesCount] = useState(initialLikes);
@@ -284,6 +289,7 @@ export function PostCard({
 
   // Sync liked/reposted/saved state when parent updates userPostStatus
   useEffect(() => { if (!liking) setLiked(initialLiked); }, [initialLiked]);
+  useEffect(() => { setIsFollowing(isFollower); }, [isFollower]);
   useEffect(() => { setLikesCount(initialLikes); }, [initialLikes]);
   useEffect(() => { setViewsCount(initialViews); }, [initialViews]);
   const [commentsCount, setCommentsCount] = useState(initialComments);
@@ -439,6 +445,32 @@ export function PostCard({
     } catch (error) {
       setIsSaved(wasSaved);
       toast.error('Failed to save post');
+    }
+  };
+
+  const handleToggleFollow = async () => {
+    if (!currentUserId) {
+      toast.error('Please login to follow users');
+      return;
+    }
+    if (!user_id || user_id === currentUserId || updatingFollow) return;
+
+    const nextFollowing = !isFollowing;
+    setUpdatingFollow(true);
+    try {
+      const response = await fetch('/api/follow', {
+        method: nextFollowing ? 'POST' : 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ follower_id: currentUserId, following_id: user_id }),
+      });
+      if (!response.ok) throw new Error('Follow request failed');
+      setIsFollowing(nextFollowing);
+      onFollowChange?.(user_id, nextFollowing);
+    } catch {
+      toast.error(nextFollowing ? 'Failed to follow user' : 'Failed to unfollow user');
+    } finally {
+      setUpdatingFollow(false);
     }
   };
 
@@ -786,16 +818,33 @@ export function PostCard({
                   <VerifiedBadge identity_tag={user.identity_tag} />
                 )}
               </div>
-              {isFollower && !isNested && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-zinc-300 dark:text-zinc-700">•</span>
-                  <span className="text-[13px] font-medium text-zinc-400">Following</span>
+              {(user.username || created_at) && (
+                <div className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  {user.username && <span className="truncate">@{user.username}</span>}
+                  {user.username && created_at && <span aria-hidden="true">·</span>}
+                  {created_at && <span className="shrink-0">{formatTime(created_at)}</span>}
                 </div>
               )}
             </div>
           </div>
           {!isNested && (
-            <div className="relative shrink-0">
+            <div className="flex shrink-0 items-center gap-1">
+              {currentUserId && user_id && currentUserId !== user_id && !isFollowing && (
+                <button
+                  type="button"
+                  onClick={handleToggleFollow}
+                  disabled={updatingFollow}
+                  aria-pressed={isFollowing}
+                  className={`min-w-[72px] rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                    isFollowing
+                      ? 'border-black/10 bg-zinc-100 text-zinc-700 hover:border-red-500/40 hover:bg-red-50 hover:text-red-500 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-red-900/20'
+                      : 'border-transparent bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200'
+                  }`}
+                >
+                  {updatingFollow ? '…' : 'Follow'}
+                </button>
+              )}
+              <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setShowPostMenu((open) => !open)}
@@ -882,6 +931,7 @@ export function PostCard({
                   </>
                 )}
               </AnimatePresence>
+              </div>
             </div>
           )}
         </div>
