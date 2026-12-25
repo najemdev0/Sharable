@@ -28,8 +28,8 @@ function applyThemeColor(theme: string | undefined) {
   }
 
   for (const meta of metas) {
-    meta.removeAttribute('media');
-    meta.content = color;
+    if (meta.hasAttribute('media')) meta.removeAttribute('media');
+    if (meta.content !== color) meta.content = color;
   }
 }
 
@@ -38,6 +38,16 @@ export function ThemeColorMeta() {
 
   useEffect(() => {
     applyThemeColor(resolvedTheme);
+
+    const observer = new MutationObserver(() => applyThemeColor(resolvedTheme));
+    observer.observe(document.head, {
+      attributes: true,
+      attributeFilter: ['content', 'media'],
+      childList: true,
+      subtree: true,
+    });
+
+    return () => observer.disconnect();
   }, [resolvedTheme]);
 
   return null;
