@@ -14,6 +14,7 @@ import { useScrollDirection } from '@/hooks/use-scroll-direction';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MentionText } from '@/components/MentionText';
+import { BioPreview } from '@/components/BioPreview';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
@@ -551,10 +552,10 @@ export default function ProfilePage() {
                     )}
                   </div>
                 </div>
-                <p className="text-foreground leading-relaxed text-[15px]">
+                <p className="whitespace-pre-wrap break-words text-foreground leading-relaxed text-[15px]">
                   {profile?.account_type === 'brand'
-                    ? (profile?.description ? <MentionText text={profile.description} /> : 'No description yet.')
-                    : (profile?.bio ? <MentionText text={profile.bio} /> : 'No bio yet.')
+                    ? <BioPreview text={profile?.description} emptyText="No description yet." />
+                    : <BioPreview text={profile?.bio} emptyText="No bio yet." />
                   }
                 </p>
               </div>
